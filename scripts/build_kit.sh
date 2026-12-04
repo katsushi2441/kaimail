@@ -7,7 +7,7 @@ STAMP=$(date +%Y%m%d)
 WORK=$(mktemp -d); KIT="$WORK/kaimail"
 mkdir -p "$KIT/plugins" "$KIT/cli" "$ROOT/outputs"
 rsync -a --exclude 'config.inc.php' "$ROOT/plugins/kaimail" "$KIT/plugins/"
-cp "$ROOT/cli/kaimail_board.py" "$ROOT/cli/kaimail.example.json" "$KIT/cli/"
+cp "$ROOT/cli/kaimail_board.py" "$ROOT/cli/kaimail_mcp.py" "$ROOT/cli/kaimail.example.json" "$KIT/cli/"
 cp "$ROOT/README.md" "$ROOT/INSTALL.md" "$ROOT/LICENSE" "$KIT/"
 OUT="$ROOT/outputs/kaimail-kit-$STAMP.zip"
 rm -f "$OUT"; (cd "$WORK" && zip -qr "$OUT" kaimail)
