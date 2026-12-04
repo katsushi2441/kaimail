@@ -159,7 +159,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
   <main class="kb-board" id="board"></main>
   <aside class="ai">
     <h3><img src="https://kurage.exbridge.jp/images/kurage_mascot_simple_v2.png" width="26" height="26" alt="">AI に頼む</h3>
-    <p class="note">実際は Claude Code などの AI が、付属の道具（kaimail_board.py）でボードを読み書きします。デモでは下の頼み方だけ動きます。</p>
+    <p class="note">実際は Claude などの AI が、MCP の窓口（kaimail_mcp.py）でボードを読み書きします。デモでは下の頼み方だけ動き、AI が呼んだ MCP の道具と結果が出ます。</p>
     <div id="asks"></div>
     <div class="log" id="log"></div>
   </aside>
@@ -187,7 +187,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
 
 <div class="cta">
   <img src="https://kurage.exbridge.jp/images/kurage_mascot_simple_v2.png" width="64" height="64" alt="Kurage">
-  <div style="flex:1;min-width:220px"><b>自社のメールで使いたい方へ</b><br>株式会社エクスブリッジが、自社の受発注のメールを実際にこのボードで回しています。Kurage App Store から、プラグイン・AI の道具・導入の手順一式を入手できます（税込165,000円）。</div>
+  <div style="flex:1;min-width:220px"><b>自社のメールで使いたい方へ</b><br>株式会社エクスブリッジが、自社の受発注のメールを実際にこのボードで回しています。Kurage App Store から、プラグイン・AI の窓口（MCP）・導入の手順一式を入手できます（税込165,000円）。</div>
   <a class="btn" href="https://kappstore.exbridge.jp/app.php?id=aab2d76b795ae2f3#ref=proto-kaimail">オンプレミスで導入する（Kurage App Store）</a> <a href="https://exbridge.jp/contact.php#ref=proto-kaimail">導入を相談する</a>
 </div>
 
@@ -302,28 +302,28 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
   }
   document.getElementById('m-close').addEventListener('click', function () { document.getElementById('modal').classList.remove('on'); });
   document.getElementById('modal').addEventListener('click', function (e) { if (e.target.id === 'modal') e.currentTarget.classList.remove('on'); });
-  // AI に頼む（デモは決まった頼み方だけ。実際は AI が kaimail_board.py を使う）
+  // AI に頼む（デモは決まった頼み方だけ。実際は AI が MCP の窓口 kaimail_mcp.py の道具を呼ぶ）
   var ASKS = [
     {q: 'みなと製作所に納期を返信した。相手待ちの急ぎにして', ok: function () { var t = byUid(1042); return t && !(t.state === 'wait' && t.prio === 'hi'); },
      run: function () { var t = byUid(1042); t.state = 'wait'; t.prio = 'hi'; t.days = 0; t.mails.push(['くらげ商事', '作業台3台、来週水曜の出荷でお届けします。']);
-       return {cmd: 'python3 kaimail_board.py --set 1042 --to wait --prio hi', a: '「' + t.subj + '」を相手待ち・急ぎにしました。', uids: [1042]}; }},
+       return {cmd: 'kaimail_set {"uids":["1042"],"to":"wait","prio":"hi"}', a: '「' + t.subj + '」を相手待ち・急ぎにしました。', uids: [1042]}; }},
     {q: '督促どきのものを教えて', ok: function () { return true; },
      run: function () { var l = data.filter(function (t) { return t.state === 'wait' && NUDGE[t.prio] && t.days >= NUDGE[t.prio]; });
-       return {cmd: 'python3 kaimail_board.py --json', a: l.length ? '督促どきは ' + l.length + ' 件です。' + l.map(function (t) { return '「' + t.subj + '」（' + PRIO[t.prio] + '・' + t.days + '日）'; }).join('、') : '督促どきのものはありません。', uids: l.map(function (t) { return t.uid; })}; }},
+       return {cmd: 'kaimail_board {"state":"wait","nudge_only":true}', a: l.length ? '督促どきは ' + l.length + ' 件です。' + l.map(function (t) { return '「' + t.subj + '」（' + PRIO[t.prio] + '・' + t.days + '日）'; }).join('、') : '督促どきのものはありません。', uids: l.map(function (t) { return t.uid; })}; }},
     {q: 'うみの電機から出荷の連絡が来た。投光器の件は完了にして', ok: function () { return byUid(1044) && byUid(1031) && !(byUid(1044).state === 'done' && byUid(1031).state === 'done'); },
      run: function () { [1044, 1031].forEach(function (u) { byUid(u).state = 'done'; });
-       return {cmd: 'python3 kaimail_board.py --set 1044 1031 --to done', a: '出荷のお知らせと在庫納期確認の2件を完了にしました。受注1031のお客様への出荷のご連絡は、別にお送りください。', uids: [1044, 1031]}; }},
+       return {cmd: 'kaimail_set {"uids":["1044","1031"],"to":"done"}', a: '出荷のお知らせと在庫納期確認の2件を完了にしました。受注1031のお客様への出荷のご連絡は、別にお送りください。', uids: [1044, 1031]}; }},
     {q: '完了したものを振り分けて', ok: function () { return data.some(function (t) { return t.state === 'done'; }); },
      run: function () { var l = data.filter(function (t) { return t.state === 'done'; }); var a = l.map(function (t) { return t.folder; });
        l.forEach(function (t) { data.splice(data.indexOf(t), 1); });
-       return {cmd: 'python3 kaimail_board.py --file ' + l.map(function (t) { return t.uid; }).join(' '), a: l.length + ' 件を振り分けました（' + a.join('・') + '）。受信箱には動きのあるものだけが残っています。', uids: []}; }}
+       return {cmd: 'kaimail_file ' + JSON.stringify({uids: l.map(function (t) { return String(t.uid); })}), a: l.length + ' 件を振り分けました（' + a.join('・') + '）。受信箱には動きのあるものだけが残っています。', uids: []}; }}
   ];
   function renderAsks() {
     var box = document.getElementById('asks');
     box.innerHTML = ASKS.map(function (x, i) { return '<button type="button" class="ask" data-i="' + i + '"' + (x.ok() ? '' : ' disabled') + '>' + esc(x.q) + '</button>'; }).join('');
     box.querySelectorAll('.ask').forEach(function (b) { b.addEventListener('click', function () {
       var x = ASKS[+b.dataset.i]; if (!x.ok()) return; var r = x.run(); save();
-      log.unshift('<div class="q">' + esc(x.q) + '</div><pre>$ ' + esc(r.cmd) + '</pre><p class="a">' + esc(r.a) + '</p>');
+      log.unshift('<div class="q">' + esc(x.q) + '</div><pre>MCP ▸ ' + esc(r.cmd) + '</pre><p class="a">' + esc(r.a) + '</p>');
       document.getElementById('log').innerHTML = log.join(''); render(r.uids);
     }); });
   }
