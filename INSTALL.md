@@ -50,6 +50,25 @@ AI（Claude Code など）には、たとえば次のように決まりを渡し
 > 受注番号のある件は `--prio hi`、価格表やカタログのお願いは `--prio low`。
 > 列や優先度を推し量りでまとめて変えない。
 
+### MCP でつなぐ（Claude など MCP に対応した AI）
+
+`cli/kaimail_mcp.py` は、上の道具と同じ中身を MCP（stdio）で出す窓口です。Python の標準ライブラリだけで動きます。
+
+```sh
+claude mcp add kaimail \
+  -e KAIMAIL_IMAP_HOST=imap.example.co.jp -e KAIMAIL_IMAP_USER=you@example.co.jp -e KAIMAIL_IMAP_PASS='...' \
+  -e KAIMAIL_CONFIG=/path/to/kaimail.json \
+  -- python3 /path/to/kaimail/cli/kaimail_mcp.py
+```
+
+| 道具 | すること |
+|---|---|
+| `kaimail_board` | ボードを読む（列・優先度・日数・督促どき・振り分け先）。読むだけ |
+| `kaimail_set` | 列か優先度を、指定どおりに付け替える |
+| `kaimail_file` | 完了のやりとりをフォルダへ振り分ける（完了でないものは動かさない） |
+
+読むだけにしたいときは `-e KAIMAIL_MCP_READONLY=1` を足すと、`kaimail_board` だけになります。
+
 ## 4. 確かめる
 
 ボードを開いて、カードの［急ぎ］［相手待ちへ］などを押し、受信箱を開き直しても同じ状態になっていれば動いています。
