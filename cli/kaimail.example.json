@@ -1,0 +1,9 @@
+{
+  "own_addresses": ["you@example.co.jp", "info@example.co.jp"],
+  "notify_addresses": ["shop@example.co.jp"],
+  "supplier_folders": {"example-supplier.co.jp": "仕入先.例の商事"},
+  "folder_rules": {"通販": ["ご注文", "order"]},
+  "default_folder": "その他",
+  "nudge_days": {"hi": 2, "low": 7},
+  "stale_days": 3
+}

@@ -1,0 +1,36 @@
+<?php
+/*
+ * メールのボードの設定。このファイルを config.inc.php に写して書き換える。
+ * どの項目も省略できる（省略したときの動きは各項目の説明のとおり）。
+ */
+
+// 自分たちのアドレス。ここから送ったメールは「こちらから」として扱う。
+// 空のときは、ログイン中の利用者のアドレスと、設定にある差出人（identities）のアドレスを使う。
+$config['kaimail_own_addresses'] = [];
+
+// 通販サイトの注文通知など、自分たちのアドレスから自分たちに届く「通知」の差出人。
+// 通知は「相手から」として扱い、Reply-To の相手をやりとりの相手にする。
+$config['kaimail_notify_addresses'] = [];
+
+// 仕入先などのドメイン → 振り分け先のフォルダ（受信箱の下。階層は「.」で区切る）
+$config['kaimail_supplier_folders'] = [
+    // 'example-supplier.co.jp' => '仕入先.例の商事',
+];
+
+// 件名・相手・宛先に言葉が含まれていたら、そのフォルダへ（上から順に見る）
+$config['kaimail_folder_rules'] = [
+    // '通販' => ['ご注文', 'order'],
+];
+
+// どれにも当たらないときの振り分け先
+$config['kaimail_default_folder'] = 'その他';
+
+// 件名から受注番号などを拾ってカードにリンクを出す（正規表現。1つ目のかっこが番号）。空なら出さない
+$config['kaimail_order_pattern'] = '';
+// リンク先。{no} が番号に置き換わる。空なら番号を表示するだけ
+$config['kaimail_order_url'] = '';
+$config['kaimail_order_label'] = '案件';
+
+// 相手待ちの「督促どき」を出すまでの日数（急ぎ・急がない）。通常は下の stale_days で日数が赤くなる
+$config['kaimail_nudge_days'] = ['hi' => 2, 'low' => 7];
+$config['kaimail_stale_days'] = 3;

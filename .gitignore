@@ -1,0 +1,4 @@
+plugins/kaimail/config.inc.php
+outputs/
+__pycache__/
+*.pyc

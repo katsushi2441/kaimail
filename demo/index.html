@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>メールの対応漏れを防ぐ｜Kurage AI Mail（デモ）</title>
+<meta name="description" content="受信箱のメールを、要対応・相手待ち・完了の看板で管理できる Roundcube のプラグインのデモです。急ぎ・急がないの優先度、督促の目安、完了したメールの振り分け、AIへの指示での更新を、架空の会社の受信箱で試せます。">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://proto.exbridge.jp/kaimail/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kurage デモ一覧（株式会社エクスブリッジ）">
+<meta property="og:title" content="メールの対応漏れを防ぐ｜Kurage AI Mail（デモ）">
+<meta property="og:description" content="受信箱のメールを、要対応・相手待ち・完了の看板で管理。急ぎ・急がないの優先度と督促の目安、AIへの指示での更新を、架空の会社の受信箱で試せます。">
+<meta property="og:url" content="https://proto.exbridge.jp/kaimail/">
+<meta property="og:image" content="https://proto.exbridge.jp/kaimail/og.png">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="https://kurage.exbridge.jp/images/kurage_mascot_simple_v2.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"SoftwareApplication","name":"Kurage AI Mail","applicationCategory":"BusinessApplication","operatingSystem":"Roundcube（PHP が動くサーバー）","url":"https://proto.exbridge.jp/kaimail/","image":"https://proto.exbridge.jp/kaimail/og.png","inLanguage":"ja","description":"受信箱のメールを、要対応・相手待ち・完了の看板で管理できる Roundcube のプラグイン。急ぎ・通常・急がないの優先度、督促の目安、完了したメールの振り分け、AIへの指示での更新ができる。","publisher":{"@type":"Organization","name":"株式会社エクスブリッジ","url":"https://exbridge.jp/","logo":"https://exbridge.jp/images/logo-mark-128.png"}},
+{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"デモ一覧","item":"https://proto.exbridge.jp/"},{"@type":"ListItem","position":2,"name":"Kurage AI Mail","item":"https://proto.exbridge.jp/kaimail/"}]},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"いま使っているメールサーバーのままで使えますか？","acceptedAnswer":{"@type":"Answer","text":"使えます。Roundcube のプラグインで、状態はメールに付ける IMAP のキーワードとして保存します。データベースを足す必要はありません。カスタムキーワードを保存できる IMAP サーバー（Dovecot や多くのレンタルサーバーのメール）なら動きます。"}},
+{"@type":"Question","name":"AI が勝手にメールの状態を変えたりしませんか？","acceptedAnswer":{"@type":"Answer","text":"しません。列も優先度も、人がボードで変えるか、人が指示した AI が変えます。自動で付くのは、相手から届いたメールをまず「要対応」に出すことだけです。"}},
+{"@type":"Question","name":"複数の人で同じ受信箱を見られますか？","acceptedAnswer":{"@type":"Answer","text":"見られます。状態はメールそのものに付くので、同じ受信箱に入る人は、誰が開いても同じボードになります。"}},
+{"@type":"Question","name":"Roundcube はどう用意しますか？","acceptedAnswer":{"@type":"Answer","text":"Roundcube は GPL のオープンソースのウェブメールで、別に入手して自社のサーバーに置きます。Kurage AI Mail はそのプラグインとして足します。置くところからの導入もお手伝いします。"}}
+]}]}
+</script>
+<style>
+*{box-sizing:border-box}
+html,body{overflow-x:hidden;max-width:100%}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;background:#f4f6f9;color:#1d2433;font-size:15px;line-height:1.7}
+img{max-width:100%;height:auto}
+a{color:#1f6feb}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.top{background:#fff;border-bottom:1px solid #dde3ea}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px}
+.top a.co{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+.top a.co img{object-fit:contain}
+.prod{display:flex;align-items:center;gap:10px;margin:22px 0 4px;text-decoration:none;color:#1d2433}
+.prod img{object-fit:contain}
+.prod b{font-size:15px;color:#0a726b}
+.hero{background:linear-gradient(135deg,#e8f6f3,#eef3fb);border:1px solid #d6e6ea;border-radius:16px;padding:22px 24px;margin:8px 0 0}
+.hero h1{margin:0 0 8px;font-size:28px;line-height:1.4}
+.hero p{margin:0;max-width:820px;color:#33405a}
+.share{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.share a,.share button{border:1px solid #c9d1db;background:#fff;border-radius:8px;padding:5px 12px;font-size:13px;cursor:pointer;color:#1d2433;text-decoration:none;font-family:inherit}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.steps>div{min-width:0;background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px 14px}
+.steps b{display:block;color:#0a726b}
+.demo-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:20px 0 8px}
+.demo-head h2{margin:0;font-size:20px}
+.demo-head .who{color:#5b6575;font-size:13px}
+.demo-head button{margin-left:auto;border:1px solid #c9d1db;background:#fff;border-radius:8px;padding:4px 12px;cursor:pointer;font-family:inherit}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.app>*{min-width:0}
+.kb-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.kb-col{background:#e9edf2;border-radius:10px;padding:10px;min-height:200px;min-width:0}
+.kb-col.kb-over{outline:3px dashed #1f6feb;outline-offset:-3px}
+.kb-col-head h3{margin:2px 0 2px;font-size:16px}.kb-col-head p{margin:0 0 8px;color:#5b6575;font-size:12px;line-height:1.5}
+.kb-col[data-state=none] h3{color:#4a5568}.kb-col[data-state=todo] h3{color:#c0392b}.kb-col[data-state=wait] h3{color:#8a6d00}.kb-col[data-state=done] h3{color:#1e7d43}
+.kb-count{display:inline-block;min-width:24px;padding:0 6px;border-radius:12px;background:#fff;color:#1d2433;font-size:13px;text-align:center}
+.kb-cards{display:flex;flex-direction:column;gap:8px}
+.kb-card{background:#fff;border:1px solid #d6dce4;border-left:4px solid #9aa5b4;border-radius:8px;padding:8px 10px;cursor:grab;font-size:14px;line-height:1.5}
+.kb-col[data-state=todo] .kb-card{border-left-color:#e74c3c}.kb-col[data-state=wait] .kb-card{border-left-color:#e0b000}.kb-col[data-state=done] .kb-card{border-left-color:#27ae60}
+.kb-card.kb-old .kb-days{background:#e74c3c;color:#fff}
+.kb-card.kb-p-hi{border-color:#e74c3c;box-shadow:0 0 0 1px #f5c2c0}
+.kb-card.kb-p-low{background:#fafbfc}.kb-card.kb-p-low .kb-subj{font-weight:500;color:#4a5568}
+.kb-card.kb-flash{animation:flash 1.2s}
+@keyframes flash{0%{box-shadow:0 0 0 4px #1f6feb}100%{box-shadow:none}}
+.kb-card-top{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#5b6575}
+.kb-who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb-days{flex:none;padding:0 6px;border-radius:10px;background:#eef1f5}
+.kb-prio{display:inline-block;padding:0 6px;border-radius:10px;font-size:11px;font-weight:700}
+.kb-prio-hi{background:#e74c3c;color:#fff}.kb-prio-low{background:#e3e7ec;color:#5b6575}
+.kb-nudge{margin-top:4px;padding:2px 6px;border-radius:6px;background:#fdecea;color:#c0392b;font-size:12px;font-weight:700}
+.kb-subj{display:block;margin:4px 0;color:#1d2433;font-weight:600;text-decoration:none;word-break:break-all;cursor:pointer;background:none;border:0;padding:0;text-align:left;font:inherit;font-weight:600}
+.kb-subj:hover{color:#1f6feb;text-decoration:underline}
+.kb-meta{font-size:12px;color:#6b7585}
+.kb-order{display:inline-block;margin-top:4px;font-size:12px;color:#1f6feb}
+.kb-note{width:100%;margin-top:6px;padding:4px 6px;border:1px solid #dde3ea;border-radius:6px;font:inherit;font-size:12px;resize:vertical;background:#fbfcfd}
+.kb-actions,.kb-prios{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.kb-actions button{border:1px solid #c9d1db;background:#fff;border-radius:6px;padding:3px 8px;font-size:12px;cursor:pointer;font-family:inherit}
+.kb-file,.kb-file-all{border-color:#27ae60!important;color:#1e7d43;font-weight:600}
+.kb-file-all{margin:0 0 8px;border:1px solid;background:#fff;border-radius:6px;padding:3px 8px;font-size:12px;cursor:pointer;font-family:inherit}
+.kb-setprio{border:1px solid #dde3ea;background:#fff;border-radius:6px;padding:1px 7px;font-size:11px;color:#6b7585;cursor:pointer;font-family:inherit}
+.kb-setprio.kb-on{background:#1d2433;border-color:#1d2433;color:#fff;cursor:default}
+.kb-lowbox{margin-top:10px}.kb-lowbox summary{cursor:pointer;color:#5b6575;font-size:13px;padding:4px 2px}
+.kb-lowbox .kb-cards{margin-top:6px}
+.ai{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px 14px;position:sticky;top:10px}
+.ai h3{margin:0 0 4px;font-size:16px;display:flex;align-items:center;gap:8px}
+.ai h3 img{object-fit:contain}
+.ai p.note{margin:0 0 8px;font-size:12px;color:#5b6575;line-height:1.5}
+.ai button.ask{display:block;width:100%;text-align:left;margin:0 0 6px;border:1px solid #cfe3df;background:#f3faf8;border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer;font-family:inherit;line-height:1.5}
+.ai button.ask:hover{background:#e3f4f0}
+.ai button.ask:disabled{opacity:.45;cursor:default}
+.log{margin-top:8px;max-height:340px;overflow:auto;font-size:12px}
+.log .q{margin:8px 0 2px;font-weight:700}
+.log pre{margin:0;white-space:pre-wrap;word-break:break-all;background:#12202f;color:#d7f5ee;border-radius:6px;padding:6px 8px;font-size:11.5px}
+.log .a{margin:2px 0 0;color:#33405a}
+.sec{margin:28px 0 0}
+.sec h2{font-size:20px;margin:0 0 10px}
+.feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.feat>div{min-width:0;background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px 14px}
+.feat b{display:block;margin-bottom:2px}
+.faq details{background:#fff;border:1px solid #dde3ea;border-radius:10px;padding:10px 14px;margin:0 0 8px}
+.faq summary{cursor:pointer;font-weight:700}
+.cta{margin:24px 0;background:#fff;border:2px solid #0a8f85;border-radius:14px;padding:16px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.cta img{object-fit:contain}
+.cta .btn{display:inline-block;background:#0a8f85;color:#fff;border-radius:8px;padding:8px 16px;text-decoration:none;font-weight:700}
+footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5b6575;font-size:13px}
+.modal{position:fixed;inset:0;background:rgba(18,32,47,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal.on{display:flex}
+.modal>div{background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:16px 18px}
+.modal h3{margin:0 0 6px;font-size:17px}
+.modal .mhead{font-size:12px;color:#5b6575;margin-bottom:8px}
+.modal .mail{border-top:1px solid #e5e9ef;padding:8px 0;white-space:pre-wrap;font-size:14px}
+.modal .mail b{display:block;font-size:12px;color:#5b6575;font-weight:400}
+.modal button{border:1px solid #c9d1db;background:#fff;border-radius:6px;padding:4px 12px;cursor:pointer;font-family:inherit}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:30}
+@media (max-width:1100px){.app{grid-template-columns:minmax(0,1fr)}.ai{position:static}}
+@media (max-width:900px){.kb-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.steps,.feat{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.kb-board{grid-template-columns:minmax(0,1fr)}.hero h1{font-size:22px}.hero{padding:16px}}
+</style>
+<script>(function(){var s=document.createElement('script');s.src='https://kurage.exbridge.jp/simpletrack.php?url='+encodeURIComponent(location.href)+'&ref='+encodeURIComponent(document.referrer);s.async=true;document.head.appendChild(s)})();</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-BP0650KDFR"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-BP0650KDFR');</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="co" href="https://exbridge.jp/"><img src="https://exbridge.jp/images/logo-mark-128.png" width="34" height="34" alt="株式会社エクスブリッジ"><b>株式会社エクスブリッジ</b></a>
+  <a href="https://proto.exbridge.jp/">デモ一覧へ</a>
+</div></header>
+
+<div class="wrap">
+<a class="prod" href="./"><img src="https://kurage.exbridge.jp/images/kurage_mascot_simple_v2.png" width="40" height="40" alt="Kurage"><span><b>Kurage AI Mail</b>（デモ）</span></a>
+<section class="hero">
+  <h1>メールの対応漏れを、受信箱の横のボードで防ぐ</h1>
+  <p>返事をしなければいけないメール、相手の返事を待っているメール、もう済んだメール。Kurage AI Mail は、受信箱のやりとりを1枚ずつのカードにして「要対応・相手待ち・完了」の列に並べる、ウェブメール Roundcube のプラグインです。急ぎかどうかと、督促する頃合いもカードに出ます。AI に頼めば、返信したその場で列を変えてくれます。</p>
+</section>
+<div class="share">
+  <button type="button" id="copy" data-copy="【Kurage AI Mail】受信箱のメールを「要対応・相手待ち・完了」の看板で管理する、Roundcube のプラグインです。急ぎ・急がないの優先度と督促の目安が出て、AI に頼めば列も変えてくれます。デモで試せます。 https://proto.exbridge.jp/kaimail/#ref=copy">紹介文とURLをコピー</button>
+  <a id="xshare" target="_blank" rel="noopener" href="https://x.com/intent/post?text=%E3%80%90Kurage%20AI%20Mail%E3%80%91%E5%8F%97%E4%BF%A1%E7%AE%B1%E3%81%AE%E3%83%A1%E3%83%BC%E3%83%AB%E3%82%92%E3%80%8C%E8%A6%81%E5%AF%BE%E5%BF%9C%E3%83%BB%E7%9B%B8%E6%89%8B%E5%BE%85%E3%81%A1%E3%83%BB%E5%AE%8C%E4%BA%86%E3%80%8D%E3%81%AE%E7%9C%8B%E6%9D%BF%E3%81%A7%E7%AE%A1%E7%90%86%E3%81%99%E3%82%8B%20Roundcube%20%E3%81%AE%E3%83%97%E3%83%A9%E3%82%B0%E3%82%A4%E3%83%B3%E3%80%82%E6%80%A5%E3%81%8E%E3%83%BB%E6%80%A5%E3%81%8C%E3%81%AA%E3%81%84%E3%81%A8%E7%9D%A3%E4%BF%83%E3%81%AE%E7%9B%AE%E5%AE%89%E3%81%8C%E5%87%BA%E3%81%A6%E3%80%81AI%20%E3%81%AB%E9%A0%BC%E3%82%81%E3%81%B0%E5%88%97%E3%82%82%E5%A4%89%E3%81%88%E3%81%A6%E3%81%8F%E3%82%8C%E3%81%BE%E3%81%99%E3%80%82&amp;url=https%3A%2F%2Fproto.exbridge.jp%2Fkaimail%2F%23ref%3Dx-share">Xで共有</a>
+</div>
+
+<div class="steps">
+  <div><b>1. 届いたメールは「要対応」に</b>相手から届いたメールは、まず要対応の列に出ます。返事をしたら「相手待ちへ」。</div>
+  <div><b>2. 急ぎかどうかを付ける</b>注文に関わるものは［急ぎ］、価格表のお願いのような急がないものは［急がない］。急がないものは下にたたまれます。</div>
+  <div><b>3. 済んだら振り分ける</b>完了にしたやりとりは、仕入先やお客様ごとのフォルダへまとめて移せます。受信箱には、まだ動きがあるものだけが残ります。</div>
+</div>
+
+<div class="demo-head">
+  <h2>試してみる</h2>
+  <span class="who">架空の会社「くらげ商事」の受信箱です。カードを押したり、列へ引っぱったりできます（このブラウザの中だけで動き、メールは送られません）。</span>
+  <button type="button" id="reset">はじめの状態に戻す</button>
+</div>
+<div class="app">
+  <main class="kb-board" id="board"></main>
+  <aside class="ai">
+    <h3><img src="https://kurage.exbridge.jp/images/kurage_mascot_simple_v2.png" width="26" height="26" alt="">AI に頼む</h3>
+    <p class="note">実際は Claude Code などの AI が、付属の道具（kaimail_board.py）でボードを読み書きします。デモでは下の頼み方だけ動きます。</p>
+    <div id="asks"></div>
+    <div class="log" id="log"></div>
+  </aside>
+</div>
+
+<section class="sec">
+  <h2>Kurage AI Mail でできること</h2>
+  <div class="feat">
+    <div><b>やりとりを1枚のカードに</b>返信でつながったメールをまとめて1枚にします。何通やりとりしても、カードは1枚です。</div>
+    <div><b>相手から届いたら要対応に戻る</b>相手待ちや完了にしたカードも、相手から新しく届けば要対応に戻ります。返事の出し忘れが残りません。</div>
+    <div><b>督促どきが分かる</b>相手待ちのまま、急ぎは2日・急がないものは7日を過ぎると「督促どき」と出ます。日数は設定で変えられます。</div>
+    <div><b>勝手に判定しない</b>列も優先度も、人がボードで変えるか、人が指示した AI が変えます。推し量りで動かすことはしません。</div>
+    <div><b>データベースが要らない</b>状態はメールに付ける IMAP のキーワードで持ちます。同じ受信箱を見る人は、誰が開いても同じボードです。</div>
+    <div><b>受発注の画面へつなぐ</b>件名の受注番号を拾って、受発注システムの案件へのリンクをカードに出せます（Kurage Order Desk と組み合わせられます）。</div>
+  </div>
+</section>
+
+<section class="sec faq">
+  <h2>よくある質問</h2>
+  <details><summary>いま使っているメールサーバーのままで使えますか？</summary><p>使えます。Roundcube のプラグインで、状態はメールに付ける IMAP のキーワードとして保存します。データベースを足す必要はありません。カスタムキーワードを保存できる IMAP サーバー（Dovecot や多くのレンタルサーバーのメール）なら動きます。</p></details>
+  <details><summary>AI が勝手にメールの状態を変えたりしませんか？</summary><p>しません。列も優先度も、人がボードで変えるか、人が指示した AI が変えます。自動で付くのは、相手から届いたメールをまず「要対応」に出すことだけです。</p></details>
+  <details><summary>複数の人で同じ受信箱を見られますか？</summary><p>見られます。状態はメールそのものに付くので、同じ受信箱に入る人は、誰が開いても同じボードになります。</p></details>
+  <details><summary>Roundcube はどう用意しますか？</summary><p>Roundcube は GPL のオープンソースのウェブメールで、別に入手して自社のサーバーに置きます。Kurage AI Mail はそのプラグインとして足します。置くところからの導入もお手伝いします。</p></details>
+</section>
+
+<div class="cta">
+  <img src="https://kurage.exbridge.jp/images/kurage_mascot_simple_v2.png" width="64" height="64" alt="Kurage">
+  <div style="flex:1;min-width:220px"><b>自社のメールで使いたい方へ</b><br>株式会社エクスブリッジが、自社の受発注のメールを実際にこのボードで回しています。導入や、自社の決まりに合わせた設定のご相談はこちらから。</div>
+  <a class="btn" href="https://exbridge.jp/contact.php#ref=proto-kaimail">導入を相談する</a>
+</div>
+
+<footer>
+  <a href="https://proto.exbridge.jp/">デモ一覧</a> ・ <a href="https://exbridge.jp/">株式会社エクスブリッジ</a><br>
+  画面のメール・会社・人の名前はすべて架空のものです。Roundcube は、別に入手するオープンソースのウェブメールです（GPL）。
+</footer>
+</div>
+
+<div class="modal" id="modal"><div><h3 id="m-subj"></h3><div class="mhead" id="m-head"></div><div id="m-body"></div><p><button type="button" id="m-close">閉じる</button></p></div></div>
+
+<script>
+(function () {
+  'use strict';
+  var NAMES = {none: '未設定', todo: '要対応', wait: '相手待ち', done: '完了'};
+  var DESC = {none: 'こちらから送っただけで、まだ列を決めていないやりとり', todo: 'こちらが動く番。相手から新しく届いたメールはまずここ', wait: 'こちらが返した・送って返事を待っている', done: 'やることが済んだ。振り分けると受信箱から消える'};
+  var PRIO = {hi: '急ぎ', normal: '通常', low: '急がない'};
+  var NUDGE = {hi: 2, low: 7}, STALE = 3;
+  var KEY = 'kaimail-demo-v1';
+  // 架空の受信箱（くらげ商事）。days は最後のメールからの日数
+  var SEED = [
+    {uid: 1042, who: 'みなと製作所 森田様', subj: '【ご注文】ステンレス作業台 W1200 ×3（受注 1042）', state: 'todo', prio: 'normal', days: 0, order: '1042', folder: 'お客様.みなと製作所',
+     mails: [['みなと製作所 森田', '作業台を3台お願いします。納期はいつ頃になりますか。現場の据え付けが来週末です。']]},
+    {uid: 1043, who: 'あおば食品 小川様', subj: 'Re: 業務用冷蔵庫のお見積もり', state: 'todo', prio: 'normal', days: 1, folder: 'お客様.あおば食品',
+     mails: [['くらげ商事', '業務用冷蔵庫（2ドア）のお見積もりをお送りします。'], ['あおば食品 小川', 'ありがとうございます。設置の費用も含めた金額を教えていただけますか。']]},
+    {uid: 1031, who: 'うみの電機 営業部', subj: 'Re: 【在庫納期確認】LED投光器 50W ×10（受注 1031）', state: 'wait', prio: 'hi', days: 3, order: '1031', folder: '仕入先.うみの電機',
+     mails: [['くらげ商事', 'LED投光器 50W を10台、在庫と納期を教えてください。お客様の注文分です。']]},
+    {uid: 1036, who: 'さんご工業 業務課', subj: '【価格表のお願い】2027年版の定価表', state: 'wait', prio: 'low', days: 9, folder: '仕入先.さんご工業',
+     mails: [['くらげ商事', '2027年版の定価表をお送りいただけますか。']]},
+    {uid: 1039, who: 'しおかぜ機器 販売課', subj: '【価格表のお願い】全品の定価と仕切り', state: 'wait', prio: 'low', days: 4, folder: '仕入先.しおかぜ機器',
+     mails: [['くらげ商事', '全品の定価と仕切りの表をお願いします。']]},
+    {uid: 1040, who: 'ひかり物流 様', subj: '【お振込先のご案内】受注 1040', state: 'wait', prio: 'hi', days: 1, order: '1040', folder: 'お客様.ひかり物流',
+     mails: [['くらげ商事', 'ご注文ありがとうございます。お振込先をご案内します。ご入金を確認してから手配いたします。']]},
+    {uid: 1028, who: 'もりの建設 佐藤様', subj: 'Re: 発電機の使い方について', state: 'done', prio: 'normal', days: 2, folder: 'お客様.もりの建設',
+     mails: [['もりの建設 佐藤', '発電機の燃料はどこまで入れればよいですか。'], ['くらげ商事', '給油口の赤い線までです。取扱説明書の12ページにあります。'], ['もりの建設 佐藤', 'わかりました。ありがとうございます。']]},
+    {uid: 1044, who: 'うみの電機 営業部', subj: '【出荷のお知らせ】LED投光器 50W ×10', state: 'todo', prio: 'normal', days: 0, order: '1031', folder: '仕入先.うみの電機',
+     mails: [['うみの電機 営業部', '本日出荷いたしました。送り状番号は 1234-5678-9012 です。']]},
+    {uid: 1033, who: 'なぎさ工務店 様', subj: '【見積依頼】高圧洗浄機の後継機について', state: 'none', prio: 'normal', days: 5, folder: 'お客様.なぎさ工務店',
+     mails: [['くらげ商事', '以前お買い上げの高圧洗浄機の後継機のご案内です。ご入用でしたらお知らせください。']]}
+  ];
+  var data, log = [];
+  function load() { try { data = JSON.parse(localStorage.getItem(KEY)); } catch (e) { data = null; } if (!data || !data.length) data = JSON.parse(JSON.stringify(SEED)); }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+  function byUid(u) { for (var i = 0; i < data.length; i++) if (data[i].uid === u) return data[i]; return null; }
+  function toast(m) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
+  function card(t) {
+    var nudge = t.state === 'wait' && NUDGE[t.prio] && t.days >= NUDGE[t.prio];
+    var old = t.state !== 'done' && t.prio === 'normal' && t.days >= STALE;
+    var h = '<article class="kb-card kb-p-' + t.prio + (old || nudge ? ' kb-old' : '') + '" draggable="true" data-uid="' + t.uid + '">'
+      + '<div class="kb-card-top"><span class="kb-who">' + (t.prio !== 'normal' ? '<span class="kb-prio kb-prio-' + t.prio + '">' + PRIO[t.prio] + '</span> ' : '') + esc(t.who) + '</span>'
+      + '<span class="kb-days">' + (t.days > 0 ? t.days + '日' : '今日') + '</span></div>'
+      + (nudge ? '<div class="kb-nudge">督促どき（' + PRIO[t.prio] + '・' + NUDGE[t.prio] + '日を過ぎた）</div>' : '')
+      + '<button type="button" class="kb-subj">' + esc(t.subj) + '</button>'
+      + '<div class="kb-meta">' + t.mails.length + '通・最後は' + (t.mails[t.mails.length - 1][0] === 'くらげ商事' ? 'こちらから' : '相手から') + '</div>'
+      + (t.order ? '<span class="kb-order">案件 ' + esc(t.order) + '</span>' : '')
+      + '<textarea class="kb-note" rows="1" placeholder="次にやること（メモ）">' + esc(t.note || '') + '</textarea><div class="kb-actions">';
+    ['todo', 'wait', 'done'].forEach(function (to) { if (to !== t.state) h += '<button type="button" class="kb-move" data-to="' + to + '">' + NAMES[to] + 'へ</button>'; });
+    if (t.state === 'done') h += '<button type="button" class="kb-file">振り分ける → ' + esc(t.folder) + '</button>';
+    h += '</div><div class="kb-prios">';
+    ['hi', 'normal', 'low'].forEach(function (p) { h += '<button type="button" class="kb-setprio' + (p === t.prio ? ' kb-on' : '') + '" data-prio="' + p + '">' + PRIO[p] + '</button>'; });
+    return h + '</div></article>';
+  }
+  function render(flash) {
+    var b = document.getElementById('board'), h = '';
+    ['none', 'todo', 'wait', 'done'].forEach(function (st) {
+      var list = data.filter(function (t) { return t.state === st; });
+      list.sort(function (a, c) { var r = {hi: 0, normal: 1, low: 2}; return (r[a.prio] - r[c.prio]) || (c.days - a.days); });
+      h += '<section class="kb-col" data-state="' + st + '"><div class="kb-col-head"><h3>' + NAMES[st] + ' <span class="kb-count">' + list.length + '</span></h3><p>' + DESC[st] + '</p>';
+      if (st === 'done' && list.length) h += '<button type="button" class="kb-file-all">完了をまとめて振り分ける</button>';
+      h += '</div><div class="kb-cards">';
+      list.filter(function (t) { return t.prio !== 'low'; }).forEach(function (t) { h += card(t); });
+      h += '</div>';
+      var low = list.filter(function (t) { return t.prio === 'low'; });
+      if (low.length) { h += '<details class="kb-lowbox"' + (st === 'wait' ? ' open' : '') + '><summary>急がない ' + low.length + ' 件</summary><div class="kb-cards">'; low.forEach(function (t) { h += card(t); }); h += '</div></details>'; }
+      h += '</section>';
+    });
+    b.innerHTML = h;
+    bind();
+    (flash || []).forEach(function (u) { var c = b.querySelector('.kb-card[data-uid="' + u + '"]'); if (c) c.classList.add('kb-flash'); });
+    renderAsks();
+  }
+  function setState(t, to) { t.state = to; save(); }
+  function fileThreads(list) {
+    list.forEach(function (t) { data.splice(data.indexOf(t), 1); });
+    save(); render();
+    toast(list.length + ' 件を振り分けました（' + list.map(function (t) { return t.folder; }).join('・') + '）');
+  }
+  function bind() {
+    document.querySelectorAll('.kb-card').forEach(function (el) {
+      var t = byUid(+el.dataset.uid);
+      el.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', String(t.uid)); });
+      el.querySelectorAll('.kb-move').forEach(function (b) { b.addEventListener('click', function () { setState(t, b.dataset.to); render([t.uid]); }); });
+      el.querySelectorAll('.kb-setprio').forEach(function (b) { b.addEventListener('click', function () { if (t.prio !== b.dataset.prio) { t.prio = b.dataset.prio; save(); render([t.uid]); } }); });
+      var f = el.querySelector('.kb-file'); if (f) f.addEventListener('click', function () { fileThreads([t]); });
+      el.querySelector('.kb-subj').addEventListener('click', function () { openMail(t); });
+      var n = el.querySelector('.kb-note'); n.addEventListener('input', function () { t.note = n.value; save(); });
+    });
+    document.querySelectorAll('.kb-col').forEach(function (col) {
+      col.addEventListener('dragover', function (e) { e.preventDefault(); col.classList.add('kb-over'); });
+      col.addEventListener('dragleave', function () { col.classList.remove('kb-over'); });
+      col.addEventListener('drop', function (e) { e.preventDefault(); col.classList.remove('kb-over'); var t = byUid(+e.dataTransfer.getData('text/plain')); if (t && t.state !== col.dataset.state) { setState(t, col.dataset.state); render([t.uid]); } });
+    });
+    var all = document.querySelector('.kb-file-all');
+    if (all) all.addEventListener('click', function () { fileThreads(data.filter(function (t) { return t.state === 'done'; })); });
+  }
+  function openMail(t) {
+    document.getElementById('m-subj').textContent = t.subj;
+    document.getElementById('m-head').textContent = t.who + '・' + t.mails.length + '通・列: ' + NAMES[t.state] + '・優先度: ' + PRIO[t.prio];
+    document.getElementById('m-body').innerHTML = t.mails.map(function (m) { return '<div class="mail"><b>' + esc(m[0]) + '</b>' + esc(m[1]) + '</div>'; }).join('');
+    document.getElementById('modal').classList.add('on');
+  }
+  document.getElementById('m-close').addEventListener('click', function () { document.getElementById('modal').classList.remove('on'); });
+  document.getElementById('modal').addEventListener('click', function (e) { if (e.target.id === 'modal') e.currentTarget.classList.remove('on'); });
+  // AI に頼む（デモは決まった頼み方だけ。実際は AI が kaimail_board.py を使う）
+  var ASKS = [
+    {q: 'みなと製作所に納期を返信した。相手待ちの急ぎにして', ok: function () { var t = byUid(1042); return t && !(t.state === 'wait' && t.prio === 'hi'); },
+     run: function () { var t = byUid(1042); t.state = 'wait'; t.prio = 'hi'; t.days = 0; t.mails.push(['くらげ商事', '作業台3台、来週水曜の出荷でお届けします。']);
+       return {cmd: 'python3 kaimail_board.py --set 1042 --to wait --prio hi', a: '「' + t.subj + '」を相手待ち・急ぎにしました。', uids: [1042]}; }},
+    {q: '督促どきのものを教えて', ok: function () { return true; },
+     run: function () { var l = data.filter(function (t) { return t.state === 'wait' && NUDGE[t.prio] && t.days >= NUDGE[t.prio]; });
+       return {cmd: 'python3 kaimail_board.py --json', a: l.length ? '督促どきは ' + l.length + ' 件です。' + l.map(function (t) { return '「' + t.subj + '」（' + PRIO[t.prio] + '・' + t.days + '日）'; }).join('、') : '督促どきのものはありません。', uids: l.map(function (t) { return t.uid; })}; }},
+    {q: 'うみの電機から出荷の連絡が来た。投光器の件は完了にして', ok: function () { return byUid(1044) && byUid(1031) && !(byUid(1044).state === 'done' && byUid(1031).state === 'done'); },
+     run: function () { [1044, 1031].forEach(function (u) { byUid(u).state = 'done'; });
+       return {cmd: 'python3 kaimail_board.py --set 1044 1031 --to done', a: '出荷のお知らせと在庫納期確認の2件を完了にしました。受注1031のお客様への出荷のご連絡は、別にお送りください。', uids: [1044, 1031]}; }},
+    {q: '完了したものを振り分けて', ok: function () { return data.some(function (t) { return t.state === 'done'; }); },
+     run: function () { var l = data.filter(function (t) { return t.state === 'done'; }); var a = l.map(function (t) { return t.folder; });
+       l.forEach(function (t) { data.splice(data.indexOf(t), 1); });
+       return {cmd: 'python3 kaimail_board.py --file ' + l.map(function (t) { return t.uid; }).join(' '), a: l.length + ' 件を振り分けました（' + a.join('・') + '）。受信箱には動きのあるものだけが残っています。', uids: []}; }}
+  ];
+  function renderAsks() {
+    var box = document.getElementById('asks');
+    box.innerHTML = ASKS.map(function (x, i) { return '<button type="button" class="ask" data-i="' + i + '"' + (x.ok() ? '' : ' disabled') + '>' + esc(x.q) + '</button>'; }).join('');
+    box.querySelectorAll('.ask').forEach(function (b) { b.addEventListener('click', function () {
+      var x = ASKS[+b.dataset.i]; if (!x.ok()) return; var r = x.run(); save();
+      log.unshift('<div class="q">' + esc(x.q) + '</div><pre>$ ' + esc(r.cmd) + '</pre><p class="a">' + esc(r.a) + '</p>');
+      document.getElementById('log').innerHTML = log.join(''); render(r.uids);
+    }); });
+  }
+  document.getElementById('reset').addEventListener('click', function () { try { localStorage.removeItem(KEY); } catch (e) {} log = []; document.getElementById('log').innerHTML = ''; load(); render(); toast('はじめの状態に戻しました'); });
+  document.getElementById('copy').addEventListener('click', function (e) {
+    var s = e.currentTarget.dataset.copy;
+    (navigator.clipboard ? navigator.clipboard.writeText(s) : Promise.reject()).then(function () { toast('紹介文とURLをコピーしました'); }, function () { prompt('コピーしてください', s); });
+  });
+  load(); render();
+})();
+</script>
+<script src="https://kurage.exbridge.jp/partner-bar.js" defer></script>
+</body>
+</html>
