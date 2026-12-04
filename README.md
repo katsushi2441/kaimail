@@ -4,6 +4,7 @@
 AI に指示して、列や優先度を変えたり、終わったやりとりをフォルダへ振り分けたりできます。
 
 - デモ: https://proto.exbridge.jp/kaimail/ （架空の会社「くらげ商事」の受信箱で、ボードを実際に動かせます）
+- 入手: Kurage App Store https://kappstore.exbridge.jp/app.php?id=aab2d76b795ae2f3 （導入の手順一式・税込165,000円）
 - 作ったところ: 株式会社エクスブリッジ（自社の受発注のメールを、このボードで回しています）
 
 ## できること
