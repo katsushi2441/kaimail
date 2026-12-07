@@ -24,6 +24,7 @@
 {"@type":"Question","name":"いま使っているメールサーバーのままで使えますか？","acceptedAnswer":{"@type":"Answer","text":"使えます。Roundcube のプラグインで、状態はメールに付ける IMAP のキーワードとして保存します。データベースを足す必要はありません。カスタムキーワードを保存できる IMAP サーバー（Dovecot や多くのレンタルサーバーのメール）なら動きます。"}},
 {"@type":"Question","name":"AI が勝手にメールの状態を変えたりしませんか？","acceptedAnswer":{"@type":"Answer","text":"しません。列も優先度も、人がボードで変えるか、人が指示した AI が変えます。自動で付くのは、相手から届いたメールをまず「要対応」に出すことだけです。"}},
 {"@type":"Question","name":"AI が勝手にメールを送ったりしませんか？","acceptedAnswer":{"@type":"Answer","text":"送りません。AI の窓口は2段階です。まず下書きの全文と確認の合言葉が出て、人が見て「送って」と言ったあと、同じ内容に合言葉を付けたときだけ送られます。窓口を「下書きまで」「読むだけ」にしておくこともできます。AI に守らせる作法（skill）も付いています。"}},
+{"@type":"Question","name":"手順書は何に使いますか？","acceptedAnswer":{"@type":"Answer","text":"AI に毎回同じ説明をしなくて済むようにするものです。「出荷連絡して」のような短い指示や、メールの URL だけで、やること・確かめること・止まるところが決まります。AI は当たる手順書を選んで示してから進め、1行ずつ記録を付けるので、どこまで済んだかを人があとから確かめられます。手順書を書き換えられるのは人だけです。"}},
 {"@type":"Question","name":"複数の人で同じ受信箱を見られますか？","acceptedAnswer":{"@type":"Answer","text":"見られます。状態はメールそのものに付くので、同じ受信箱に入る人は、誰が開いても同じボードになります。"}},
 {"@type":"Question","name":"Roundcube はどう用意しますか？","acceptedAnswer":{"@type":"Answer","text":"Roundcube は GPL のオープンソースのウェブメールで、別に入手して自社のサーバーに置きます。Kurage AI Mail はそのプラグインとして足します。置くところからの導入もお手伝いします。"}}
 ]}]}
@@ -53,7 +54,8 @@ a{color:#1f6feb}
 .demo-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:20px 0 8px}
 .demo-head h2{margin:0;font-size:20px}
 .demo-head .who{color:#5b6575;font-size:13px}
-.demo-head button{margin-left:auto;border:1px solid #c9d1db;background:#fff;border-radius:8px;padding:4px 12px;cursor:pointer;font-family:inherit}
+.demo-head .kb-playbook{margin-left:auto}
+.demo-head button{border:1px solid #c9d1db;background:#fff;border-radius:8px;padding:4px 12px;cursor:pointer;font-family:inherit}
 .app{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
 .app>*{min-width:0}
 .kb-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
@@ -96,7 +98,7 @@ a{color:#1f6feb}
 .ai button.ask{display:block;width:100%;text-align:left;margin:0 0 6px;border:1px solid #cfe3df;background:#f3faf8;border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer;font-family:inherit;line-height:1.5}
 .ai button.ask:hover{background:#e3f4f0}
 .ai button.ask:disabled{opacity:.45;cursor:default}
-.log{margin-top:8px;max-height:340px;overflow:auto;font-size:12px}
+.log{margin-top:8px;max-height:520px;overflow:auto;font-size:12px}
 .log .q{margin:8px 0 2px;font-weight:700}
 .log pre{margin:0;white-space:pre-wrap;word-break:break-all;background:#12202f;color:#d7f5ee;border-radius:6px;padding:6px 8px;font-size:11.5px}
 .log .a{margin:2px 0 0;color:#33405a}
@@ -125,8 +127,49 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
 .modal .murl small{color:#555}
 .modal button{border:1px solid #c9d1db;background:#fff;border-radius:6px;padding:4px 12px;cursor:pointer;font-family:inherit}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:30}
+.kb-playbook{border:1px solid #1f6feb;color:#1f6feb;background:#fff;border-radius:8px;padding:4px 12px;text-decoration:none;font-size:14px}
+.kp-card-rec{display:block;width:100%;margin-top:6px;padding:3px 8px;border:1px solid #f0c36d;border-radius:6px;background:#fffaf0;color:#8a5a00;font:inherit;font-size:12px;font-weight:700;text-align:left;cursor:pointer}
+.kp-card-rec.kp-all{border-color:#bfe3cc;background:#f6fbf8;color:#1e7d43}
+.pb-lead{margin:0 0 12px;max-width:860px;color:#33405a}
+.kp-sec,.kp-cat,.kp-doc{background:#fff;border:1px solid #dde3ea;border-radius:10px;padding:12px 16px;margin-bottom:14px;min-width:0}
+.kp-sec h3,.kp-cat h3{margin:0 0 4px;font-size:16px}
+.kp-lead{margin:0 0 8px;color:#5b6575;font-size:13px}.kp-empty{margin:4px 0;color:#8a94a3;font-size:13px}
+.kp-count{display:inline-block;min-width:24px;padding:0 7px;border-radius:12px;background:#eef1f5;font-size:13px;text-align:center;font-weight:400}
+.kp-cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;margin-bottom:14px}
+.kp-cat{margin-bottom:0}
+.kp-cat[data-cat=inquiry]{border-top:4px solid #1f6feb}.kp-cat[data-cat=order]{border-top:4px solid #e0a000}.kp-cat[data-cat=ship]{border-top:4px solid #27ae60}
+.kp-item{display:block;width:100%;margin-top:8px;padding:8px 10px;border:1px solid #d6dce4;border-radius:8px;background:#fff;color:#1d2433;font:inherit;text-align:left;cursor:pointer}
+.kp-item:hover{border-color:#1f6feb;background:#f6f9ff}
+.kp-item.kp-on{border-color:#1f6feb;box-shadow:0 0 0 2px #cfe0fb}
+.kp-item b{display:block}.kp-meta{display:block;color:#6b7585;font-size:12px;font-weight:400}.kp-say{display:block;margin-top:2px;color:#4a5568;font-size:12px}
+.kp-doc-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:6px}
+.kp-doc-head h3{margin:0;font-size:19px}.kp-doc-head .kp-meta{display:inline}
+.kp-tag{padding:1px 10px;border-radius:12px;font-size:12px;font-weight:700;color:#fff;background:#9aa5b4}
+.kp-tag-inquiry{background:#1f6feb}.kp-tag-order{background:#c98f00}.kp-tag-ship{background:#1e9950}
+.kp-doc h4{margin:16px 0 6px;padding-left:8px;border-left:4px solid #1f6feb;font-size:15px}
+.kp-match{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+.kp-match>div{min-width:0}
+.kp-match h5{margin:0;font-size:12px;color:#6b7585}.kp-doc ul{margin:2px 0 4px;padding-left:1.3em}
+.kp-steps{margin:0;padding:0;list-style:none;counter-reset:kp}
+.kp-steps li{counter-increment:kp;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 14px;padding:8px 10px 8px 38px;border:1px solid #e3e8ee;border-radius:8px;margin-bottom:6px;position:relative}
+.kp-steps li::before{content:counter(kp);position:absolute;left:10px;top:8px;width:20px;height:20px;border-radius:50%;background:#eef1f5;text-align:center;font-size:12px;line-height:20px;font-weight:700}
+.kp-steps li.kp-stop{border-color:#f0b4ad;background:#fff7f6}
+.kp-do{font-weight:600}.kp-check{color:#35506b}.kp-check::before{content:"確かめる: ";color:#6b7585;font-size:12px}
+.kp-stopmark{display:inline-block;margin-right:6px;padding:0 7px;border-radius:10px;background:#e74c3c;color:#fff;font-size:11px;font-weight:700;vertical-align:1px}
+.kp-when{display:inline-block;margin-left:6px;padding:0 7px;border-radius:10px;background:#eef1f5;color:#4a5568;font-size:11px;font-weight:400}
+.kp-rec{border:1px solid #d6e6dc;border-radius:8px;margin-top:6px;background:#f6fbf8}
+.kp-rec.kp-rec-open{border-color:#f0c36d;background:#fffaf0}
+.kp-rec summary{padding:6px 10px;cursor:pointer}.kp-rec summary .kp-meta{display:inline;margin-left:8px}
+.kp-rsteps{margin:0;padding:0 10px 8px;list-style:none}
+.kp-rsteps li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;padding:3px 0;border-top:1px dashed #e3e8ee;font-size:13px}
+.kp-state{display:inline-block;height:20px;border-radius:10px;text-align:center;font-size:11px;line-height:20px;font-weight:700;background:#eef1f5;color:#4a5568}
+.kp-st-done .kp-state{background:#dff3e6;color:#1e7d43}.kp-st-todo .kp-state{background:#ffe3b3;color:#8a5a00}.kp-st-na .kp-rdo{color:#8a94a3}
+.kp-note{display:block;color:#35506b;font-size:12px}
+.log .draft{margin:4px 0 0;padding:6px 8px;border:1px solid #b9d7f5;border-radius:6px;background:#eef6ff;white-space:pre-wrap;word-break:break-all;font-size:12px;line-height:1.6}
+.log .draft b{display:block;color:#1d4f80}
 @media (max-width:1100px){.app{grid-template-columns:minmax(0,1fr)}.ai{position:static}}
-@media (max-width:900px){.kb-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.steps,.feat{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.kb-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.steps,.feat,.kp-cats{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.kp-match,.kp-steps li{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.kb-board{grid-template-columns:minmax(0,1fr)}.hero h1{font-size:22px}.hero{padding:16px}}
 </style>
 <script>(function(){var s=document.createElement('script');s.src='https://kurage.exbridge.jp/simpletrack.php?url='+encodeURIComponent(location.href)+'&ref='+encodeURIComponent(document.referrer);s.async=true;document.head.appendChild(s)})();</script>
@@ -159,7 +202,8 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
 <div class="demo-head">
   <h2>試してみる</h2>
   <span class="who">架空の会社「くらげ商事」の受信箱です。カードを押したり、列へ引っぱったりできます（このブラウザの中だけで動き、メールは送られません）。</span>
-  <button type="button" id="reset">はじめの状態に戻す</button>
+  <a class="kb-playbook" href="#playbook">手順書</a>
+  <button type="button" id="reset" style="margin-left:0">はじめの状態に戻す</button>
 </div>
 <div class="app">
   <main class="kb-board" id="board"></main>
@@ -181,6 +225,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
     <div><b>データベースが要らない</b>状態はメールに付ける IMAP のキーワードで持ちます。同じ受信箱を見る人は、誰が開いても同じボードです。</div>
     <div><b>メールの URL をコピー</b>メールを開くと、その1通を指す URL とコピーボタンが出ます。コピーした URL とアカウントを AI に貼れば、どのメールの話かがそのまま伝わります。</div>
     <div><b>AI が返信の下書きを作る</b>AI がメールを読み、返信や新しいメールの下書きを作ります。送るのは、人が全文を見て「送って」と言ったあとです。見せた下書きと1字でも違う内容は送られません。</div>
+    <div><b>手順書で AI の仕事をそろえる</b>問合せ・注文・出荷のメールごとに、やること・確かめること・止まるところを手順書に書いておけます。AI は手順書を引いて進め、どこまでやったかが看板のカードに出ます。</div>
     <div><b>宛先別受信箱</b>1つの受信箱に複数のアドレス宛てのメールを集めているとき、受信箱の左のボタンで「このアドレス宛てだけ」に絞れます。</div>
     <div><b>添付ファイルを見やすく</b>メールを開くと、添付ファイルを「開く」「ダウンロード」のボタンで上に出します。</div>
     <div><b>完了はフォルダへ振り分け</b>完了にしたやりとりを、仕入先のドメインや件名の言葉で決めたフォルダへ、1件ずつ、またはまとめて移します。</div>
@@ -194,6 +239,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
   <details><summary>いま使っているメールサーバーのままで使えますか？</summary><p>使えます。Roundcube のプラグインで、状態はメールに付ける IMAP のキーワードとして保存します。データベースを足す必要はありません。カスタムキーワードを保存できる IMAP サーバー（Dovecot や多くのレンタルサーバーのメール）なら動きます。</p></details>
   <details><summary>AI が勝手にメールの状態を変えたりしませんか？</summary><p>しません。列も優先度も、人がボードで変えるか、人が指示した AI が変えます。自動で付くのは、相手から届いたメールをまず「要対応」に出すことだけです。</p></details>
   <details><summary>AI が勝手にメールを送ったりしませんか？</summary><p>送りません。AI の窓口は2段階です。まず下書きの全文と確認の合言葉が出て、人が見て「送って」と言ったあと、同じ内容に合言葉を付けたときだけ送られます。窓口を「下書きまで」「読むだけ」にしておくこともできます。AI に守らせる作法（skill）も付いています。</p></details>
+  <details><summary>手順書は何に使いますか？</summary><p>AI に毎回同じ説明をしなくて済むようにするものです。「出荷連絡して」のような短い指示や、メールの URL だけで、やること・確かめること・止まるところが決まります。AI は当たる手順書を選んで示してから進め、1行ずつ記録を付けるので、どこまで済んだかを人があとから確かめられます。手順書を書き換えられるのは人だけです。</p></details>
   <details><summary>複数の人で同じ受信箱を見られますか？</summary><p>見られます。状態はメールそのものに付くので、同じ受信箱に入る人は、誰が開いても同じボードになります。</p></details>
   <details><summary>Roundcube はどう用意しますか？</summary><p>Roundcube は GPL のオープンソースのウェブメールで、別に入手して自社のサーバーに置きます。Kurage AI Mail はそのプラグインとして足します。置くところからの導入もお手伝いします。</p></details>
 </section>
@@ -209,6 +255,14 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
   画面のメール・会社・人の名前はすべて架空のものです。Roundcube は、別に入手するオープンソースのウェブメールです（GPL）。
 </footer>
 </div>
+
+<section class="sec" id="playbook">
+  <h2>手順書（AI への指示と確認事項）</h2>
+  <p class="pb-lead">「出荷連絡して」のような短い指示や、メールの URL を渡すだけで、AI が何をして、何を確かめ、どこで止まるか。それを書いておくのが手順書です。AI は一覧から当たる手順書を選んで「この手順書で進めます」と示し、1行ずつ、やったことと確かめたことを記録します。上の「AI に頼む」で「出荷連絡して」を押すと、記録がここに付きます。</p>
+  <div id="kp-open"></div>
+  <div class="kp-cats" id="kp-cats"></div>
+  <div id="kp-doc"></div>
+</section>
 
 <div class="modal" id="modal"><div><h3 id="m-subj"></h3><div class="mhead" id="m-head"></div><div class="murl"><span>このメールのURL</span><input type="text" id="m-url" readonly aria-label="このメールのURL"><button type="button" id="m-copy">コピー</button><small id="m-user"></small></div><div id="m-body"></div><p><button type="button" id="m-close">閉じる</button></p></div></div>
 
@@ -241,7 +295,45 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
     {uid: 1033, who: 'なぎさ工務店 様', subj: '【見積依頼】高圧洗浄機の後継機について', state: 'wait', prio: 'normal', days: 5, folder: 'お客様.なぎさ工務店',
      mails: [['くらげ商事', '以前お買い上げの高圧洗浄機の後継機のご案内です。ご入用でしたらお知らせください。']]}
   ];
-  var data, log = [];
+  var PKEY = 'kaimail-demo-pb-v1';
+  var CATS = {inquiry: '問合せ', order: '注文', ship: '出荷'};
+  var STATES = {todo: 'まだ', done: '済み', na: '対象外'};
+  // 手順書（製品に付く見本の3枚と同じもの）
+  var PB = [{"id":"inquiry-customer","title":"お客様からの問い合わせ（見積・価格・納期）","category":"inquiry","match":{"mail":["お客様からの、見積・価格・在庫・納期の問い合わせ"],"say":["（メールのURLだけ）","見積もりして","仕入先に聞いて"],"not":["注文後の変更・キャンセルの連絡"],"ask":["商品が特定できないとき（型番が無い・似た型番が複数ある）"]},"steps":[{"do":"何を聞かれているかを読む","check":"商品・数量・お届け先の地域・希望の納期を書き出した"},{"do":"価格表で答えられるかを確かめる","check":"価格表にあれば、定価・仕切り・売価を確かめた"},{"do":"仕入先への確認の下書きを作り、全文を見せる","when":"価格表で答えられないとき","stop":true,"check":"聞くことが1通にまとまっている。お届け先の地域が書いてある"},{"do":"仕入先へ送り、看板を相手待ちにする","when":"価格表で答えられないとき","check":"送信済みに控えがあり、看板の相手待ちに出ている"},{"do":"お客様への回答（見積）の下書きを作り、全文を見せる","stop":true,"check":"金額に税別か税込かが書いてある。納期の根拠が仕入先の回答か価格表にある"},{"do":"お客様へ送る","check":"送信済みに控えがある"},{"do":"看板を完了にして、この件のメールを振り分ける","check":"受信箱に、この件のメールが残っていない"}],"stops":["仕入先への確認も、お客様への回答も、全文を見せて「送って」と言われるまで送らない","お客様に答える前に、この件のメールを振り分けない（仕入先に聞いただけでは済みではない）"]},{"id":"order-card","title":"カード払いの注文","category":"order","match":{"mail":["通販サイトの注文の通知で、お支払い方法がクレジットカードのもの"],"say":["（メールのURLだけ）","発注して"],"not":["銀行振込の注文（入金を確かめてから発注する。別の手順書）"],"ask":["商品の仕入先が決められないとき","在庫や納期が分からない商品のとき"]},"steps":[{"do":"注文の中身を読む","check":"受注番号・商品・数量・お届け先を、受注の記録で確かめた"},{"do":"仕入先と仕切りを確かめる","check":"価格表にその商品があり、売価が仕切りを下回っていない"},{"do":"仕入先への注文書（注文メール）の下書きを作り、全文を見せる","stop":true,"check":"宛先が仕入先の注文の窓口。品番・数量・直送先が受注と同じ"},{"do":"注文を送る","check":"送信済みに控えがある"},{"do":"受注に発注の記録を付ける","check":"受注の画面に「発注済」と出ている"},{"do":"看板を相手待ち・急ぎにする","check":"看板の相手待ちの列に、急ぎの印で出ている"}],"stops":["注文書の全文を見せたあと、「送って」と言われるまで送らない","売価が仕切りを下回るときは、発注せずに聞く"]},{"id":"ship-notice","title":"仕入先からの出荷連絡","category":"ship","match":{"mail":["当社の注文への仕入先の返信で、出荷日か送り状番号が書いてあるもの"],"say":["（メールのURLだけ）","出荷連絡して","出荷済にして"],"not":["「本日出荷で手配します」だけで、出荷日も送り状番号も無い返事（振り分けだけ行う）"],"ask":["どの注文の出荷か、メールから受注番号を決められないとき"]},"steps":[{"do":"注文を特定する","check":"受注番号・商品・数量が、仕入先のメールと受注の記録で合っている"},{"do":"発注の記録を確かめる（無ければ足す）","check":"受注の画面に「発注済」と出ている"},{"do":"入金の印を確かめる","when":"銀行振込の注文","check":"入金済の印が付いている"},{"do":"お客様への出荷のお知らせの下書きを作り、全文を見せる","stop":true,"check":"宛先がお客様。出荷日・運送会社・送り状番号が仕入先のメールと同じ"},{"do":"出荷のお知らせを送る","check":"送信の記録に本文が入っている。控えが受信箱に届いている"},{"do":"受注に発送の印を付ける","check":"受注の画面で「出荷連絡済」と出ている"},{"do":"売上を確定する","when":"カード払いの注文","check":"決済の状態が、仮売上から確定に変わっている"},{"do":"看板を完了にして、この件のメールを振り分ける","check":"受信箱に、この件のメールが残っていない"}],"stops":["下書きの全文を見せたあと、「送って」と言われるまで送らない。「出荷連絡して」は下書きを作る指示で、送る許可ではない","品番や数量が受注と違うときは、何も変えずに聞く","売上を確定する金額が受注と違うときは、確定せずに聞く"]}];
+  var data, log = [], recs = [], cur = 'ship-notice';
+  function loadRecs() { try { recs = JSON.parse(localStorage.getItem(PKEY)) || []; } catch (e) { recs = []; } }
+  function saveRecs() { try { localStorage.setItem(PKEY, JSON.stringify(recs)); } catch (e) {} }
+  function pbById(id) { for (var i = 0; i < PB.length; i++) if (PB[i].id === id) return PB[i]; return null; }
+  function recOf(uid) { for (var i = 0; i < recs.length; i++) if (recs[i].uid === uid) return recs[i]; return null; }
+  function left(r) { return r.steps.filter(function (x) { return x.state === 'todo'; }).length; }
+  function check(r, n, state, note) { r.steps[n - 1].state = state; r.steps[n - 1].note = note || ''; saveRecs(); }
+  function recHtml(r, open) {
+    var p = pbById(r.playbook), n = left(r);
+    return '<details class="kp-rec' + (n ? ' kp-rec-open' : '') + '"' + (open ? ' open' : '') + '><summary><b>' + esc(r.title) + '</b><span class="kp-meta">' + esc(p.title) + '・' + (n ? 'まだ ' + n + ' 行' : '全部済み') + '</span></summary><ol class="kp-rsteps">'
+      + p.steps.map(function (x, i) { var st = r.steps[i]; return '<li class="kp-st-' + st.state + '"><span class="kp-state">' + STATES[st.state] + '</span><span class="kp-rdo">' + (x.stop ? '<span class="kp-stopmark">止まる</span>' : '') + esc(x.do) + (st.note ? '<span class="kp-note">' + esc(st.note) + '</span>' : '') + '</span></li>'; }).join('')
+      + '</ol></details>';
+  }
+  function ul(a) { return a.length ? '<ul>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<p class="kp-empty">なし</p>'; }
+  function renderPb() {
+    var open = recs.filter(function (r) { return left(r); });
+    document.getElementById('kp-open').innerHTML = '<div class="kp-sec"><h3>進行中の件 <span class="kp-count">' + open.length + '</span></h3><p class="kp-lead">手順書に沿って進めていて、「まだ」の行が残っている件です。</p>'
+      + (open.length ? open.map(function (r) { return recHtml(r, true); }).join('') : '<p class="kp-empty">「まだ」が残っている件はありません。</p>') + '</div>';
+    document.getElementById('kp-cats').innerHTML = Object.keys(CATS).map(function (c) {
+      var l = PB.filter(function (p) { return p.category === c; });
+      return '<div class="kp-cat" data-cat="' + c + '"><h3>' + CATS[c] + ' <span class="kp-count">' + l.length + '</span></h3>' + l.map(function (p) {
+        return '<button type="button" class="kp-item' + (p.id === cur ? ' kp-on' : '') + '" data-id="' + p.id + '"><b>' + esc(p.title) + '</b><span class="kp-meta">' + p.steps.length + ' 行・止まるところ ' + p.stops.length + '</span><span class="kp-say">指示: ' + esc(p.match.say.join('／')) + '</span></button>'; }).join('') + '</div>';
+    }).join('');
+    var p = pbById(cur), mine = recs.filter(function (r) { return r.playbook === cur; });
+    document.getElementById('kp-doc').innerHTML = '<article class="kp-doc"><div class="kp-doc-head"><span class="kp-tag kp-tag-' + p.category + '">' + CATS[p.category] + '</span><h3>' + esc(p.title) + '</h3><span class="kp-meta">id ' + esc(p.id) + '</span></div>'
+      + '<h4>1. どのメール、どの指示にあたるか</h4><div class="kp-match"><div><h5>メール</h5>' + ul(p.match.mail) + '</div><div><h5>指示</h5>' + ul(p.match.say) + '</div><div><h5>当たらないもの</h5>' + ul(p.match.not) + '</div><div><h5>聞くとき</h5>' + ul(p.match.ask) + '</div></div>'
+      + '<h4>2. やること、確かめること</h4><ol class="kp-steps">' + p.steps.map(function (x) { return '<li' + (x.stop ? ' class="kp-stop"' : '') + '><span class="kp-do">' + (x.stop ? '<span class="kp-stopmark">止まる</span>' : '') + esc(x.do) + (x.when ? '<span class="kp-when">' + esc(x.when) + '</span>' : '') + '</span><span class="kp-check">' + esc(x.check) + '</span></li>'; }).join('') + '</ol>'
+      + '<h4>3. やったこと <span class="kp-count">' + mine.length + '</span></h4>' + (mine.length ? mine.map(function (r) { return recHtml(r, true); }).join('') : '<p class="kp-empty">この手順書で進めた件は、まだありません。</p>')
+      + '<h4>4. 止まるところ</h4>' + ul(p.stops)
+      + '<p class="kp-lead" style="margin-top:12px">実物では、この画面で手順書を足したり直したりできます。直す前の版も残ります。</p></article>';
+    document.querySelectorAll('.kp-item').forEach(function (b) { b.addEventListener('click', function () { cur = b.dataset.id; renderPb(); }); });
+  }
+  function showPb(id) { cur = id; renderPb(); document.getElementById('playbook').scrollIntoView({behavior: 'smooth'}); }
+
   function load() { try { data = JSON.parse(localStorage.getItem(KEY)); } catch (e) { data = null; } if (!data || !data.length) data = JSON.parse(JSON.stringify(SEED)); data.forEach(function (t) { if (t.state === 'none') t.state = 'wait'; }); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
@@ -249,7 +341,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
   function toast(m) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
   function card(t) {
     var nudge = t.state === 'wait' && NUDGE[t.prio] && t.days >= NUDGE[t.prio];
-    var old = t.state !== 'done' && t.prio === 'normal' && t.days >= STALE;
+    var old = t.state !== 'done' && t.prio === 'normal' && t.days >= STALE, rec = recOf(t.uid);
     var h = '<article class="kb-card kb-p-' + t.prio + (old || nudge ? ' kb-old' : '') + '" draggable="true" data-uid="' + t.uid + '">'
       + '<div class="kb-card-top"><span class="kb-who">' + (t.prio !== 'normal' ? '<span class="kb-prio kb-prio-' + t.prio + '">' + PRIO[t.prio] + '</span> ' : '') + esc(t.who) + '</span>'
       + '<span class="kb-days">' + (t.days > 0 ? t.days + '日' : '今日') + '</span></div>'
@@ -257,6 +349,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
       + '<button type="button" class="kb-subj">' + esc(t.subj) + '</button>'
       + '<div class="kb-meta">' + t.mails.length + '通・最後は' + (t.mails[t.mails.length - 1][0] === 'くらげ商事' ? 'こちらから' : '相手から') + '</div>'
       + (t.order ? '<span class="kb-order">案件 ' + esc(t.order) + '</span>' : '')
+      + (rec ? '<button type="button" class="kp-card-rec' + (left(rec) ? '' : ' kp-all') + '">手順書: ' + esc(pbById(rec.playbook).title) + '（' + (left(rec) ? 'まだ ' + left(rec) + ' 行' : '全部済み') + '）</button>' : '')
       + '<textarea class="kb-note" rows="1" placeholder="次にやること（メモ）">' + esc(t.note || '') + '</textarea><div class="kb-actions">';
     ['todo', 'wait', 'done'].forEach(function (to) { if (to !== t.state) h += '<button type="button" class="kb-move" data-to="' + to + '">' + NAMES[to] + 'へ</button>'; });
     if (t.state === 'done') h += '<button type="button" class="kb-file">振り分ける → ' + esc(t.folder) + '</button>';
@@ -281,7 +374,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
     b.innerHTML = h;
     bind();
     (flash || []).forEach(function (u) { var c = b.querySelector('.kb-card[data-uid="' + u + '"]'); if (c) c.classList.add('kb-flash'); });
-    renderAsks();
+    renderAsks(); renderPb();
   }
   function setState(t, to) { t.state = to; save(); }
   function fileThreads(list) {
@@ -297,6 +390,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
       el.querySelectorAll('.kb-setprio').forEach(function (b) { b.addEventListener('click', function () { if (t.prio !== b.dataset.prio) { t.prio = b.dataset.prio; save(); render([t.uid]); } }); });
       var f = el.querySelector('.kb-file'); if (f) f.addEventListener('click', function () { fileThreads([t]); });
       el.querySelector('.kb-subj').addEventListener('click', function () { openMail(t); });
+      var pr = el.querySelector('.kp-card-rec'); if (pr) pr.addEventListener('click', function () { showPb(recOf(t.uid).playbook); });
       var n = el.querySelector('.kb-note'); n.addEventListener('input', function () { t.note = n.value; save(); });
     });
     document.querySelectorAll('.kb-col').forEach(function (col) {
@@ -328,6 +422,8 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
   document.getElementById('m-close').addEventListener('click', function () { document.getElementById('modal').classList.remove('on'); });
   document.getElementById('modal').addEventListener('click', function (e) { if (e.target.id === 'modal') e.currentTarget.classList.remove('on'); });
   // AI に頼む（デモは決まった頼み方だけ。実際は AI が MCP の窓口 kaimail_mcp.py の道具を呼ぶ）
+  var DRAFT = {to: 'はまかぜ電設 山本様 <yamamoto@hamakaze-densetsu.example>', subj: '【出荷のお知らせ】LED投光器 50W ×10（受注 1031）', confirm: '3f9a1c07b2',
+    body: 'はまかぜ電設 山本様\n\nくらげ商事です。ご注文の LED投光器 50W 10台を、本日出荷いたしました。\n運送会社: くらげ運輸\n送り状番号: 1234-5678-9012\n\n到着まで今しばらくお待ちください。\n\nくらげ商事'};
   var ASKS = [
     {q: 'みなと製作所に納期を返信した。相手待ちの急ぎにして', ok: function () { var t = byUid(1042); return t && !(t.state === 'wait' && t.prio === 'hi'); },
      run: function () { var t = byUid(1042); t.state = 'wait'; t.prio = 'hi'; t.days = 0; t.mails.push(['くらげ商事', '作業台3台、来週水曜の出荷でお届けします。']);
@@ -335,29 +431,56 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
     {q: '督促どきのものを教えて', ok: function () { return true; },
      run: function () { var l = data.filter(function (t) { return t.state === 'wait' && NUDGE[t.prio] && t.days >= NUDGE[t.prio]; });
        return {cmd: 'kaimail_board {"state":"wait","nudge_only":true}', a: l.length ? '督促どきは ' + l.length + ' 件です。' + l.map(function (t) { return '「' + t.subj + '」（' + PRIO[t.prio] + '・' + t.days + '日）'; }).join('、') : '督促どきのものはありません。', uids: l.map(function (t) { return t.uid; })}; }},
-    {q: 'うみの電機から出荷の連絡が来た。投光器の件は完了にして', ok: function () { return byUid(1044) && byUid(1031) && !(byUid(1044).state === 'done' && byUid(1031).state === 'done'); },
-     run: function () { [1044, 1031].forEach(function (u) { byUid(u).state = 'done'; });
-       return {cmd: 'kaimail_set {"uids":["1044","1031"],"to":"done"}', a: '出荷のお知らせと在庫納期確認の2件を完了にしました。受注1031のお客様への出荷のご連絡は、別にお送りください。', uids: [1044, 1031]}; }},
+    {q: '（出荷のお知らせのメールの URL を貼って）出荷連絡して', ok: function () { var t = byUid(1044); return t && t.state !== 'done' && !recOf(1044); },
+     run: function () {
+       var p = pbById('ship-notice'), r = {id: 'r20261207-101500', playbook: p.id, title: '受注 1031 LED投光器 50W ×10（うみの電機の出荷のお知らせ）', uid: 1044, steps: p.steps.map(function () { return {state: 'todo', note: ''}; })};
+       recs.push(r);
+       check(r, 1, 'done', '受注 1031・LED投光器 50W ×10。仕入先のメールと受注の記録が同じ');
+       check(r, 2, 'done', '受注の画面に「発注済」');
+       check(r, 3, 'na', 'カード払いの注文');
+       r.steps[3].note = '下書きを見せた。「送って」を待っている'; saveRecs(); cur = p.id;
+       return {cmd: ['kaimail_playbook {}', 'kaimail_playbook {"id":"ship-notice"}', 'kaimail_read {"uid":"1044"}',
+           'kaimail_check {"playbook":"ship-notice","uid":"1044","step":1,"note":"受注 1031・品名・数量が同じ"}',
+           'kaimail_check {"record":"' + r.id + '","step":2,"note":"受注の画面に「発注済」"}',
+           'kaimail_check {"record":"' + r.id + '","step":3,"state":"na","note":"カード払いの注文"}',
+           'kaimail_new {"to":["yamamoto@hamakaze-densetsu.example"],"subject":"' + DRAFT.subj + '","body":"…"}', '  → 下書きと合言葉 ' + DRAFT.confirm + '（まだ送っていない）'].join('\n'),
+         a: '「仕入先からの出荷連絡」の手順書で進めます。3行目まで確かめました。4行目は止まるところです。下書きの全文を見て、よければ「送って」と言ってください。', draft: DRAFT, uids: [1044]}; }},
+    {q: '下書きを見た。送って', ok: function () { var r = recOf(1044); return r && r.steps[4].state === 'todo'; },
+     run: function () {
+       var r = recOf(1044);
+       check(r, 4, 'done', '宛先はお客様。出荷日・運送会社・送り状番号が仕入先のメールと同じ。「送って」を受けた');
+       check(r, 5, 'done', '送信の記録に本文がある。控えが受信箱に届いた');
+       check(r, 6, 'done', '受注の画面に「出荷連絡済」');
+       check(r, 7, 'done', '決済の状態が確定に変わった');
+       [1044, 1031].forEach(function (u) { var t = byUid(u); if (t) t.state = 'done'; });
+       return {cmd: ['kaimail_new {…見せた下書きと同じ内容…,"send":true,"confirm":"' + DRAFT.confirm + '"}', '  → 送った',
+           'kaimail_check {"record":"' + r.id + '","step":4}', 'kaimail_check {"record":"' + r.id + '","step":5,"note":"控えが受信箱に届いた"}',
+           '（受発注の窓口）受注 1031 に発送の印', 'kaimail_check {"record":"' + r.id + '","step":6,"note":"受注の画面に「出荷連絡済」"}',
+           '（決済の窓口）売上を確定', 'kaimail_check {"record":"' + r.id + '","step":7,"note":"決済の状態が確定"}',
+           'kaimail_set {"uids":["1044","1031"],"to":"done"}'].join('\n'),
+         a: 'お客様へ出荷のお知らせを送り、受注に発送の印を付け、売上を確定しました。看板は完了にしました。手順書の残りは8行目（この件のメールの振り分け）だけです。', uids: [1044, 1031]}; }},
     {q: '完了したものを振り分けて', ok: function () { return data.some(function (t) { return t.state === 'done'; }); },
      run: function () { var l = data.filter(function (t) { return t.state === 'done'; }); var a = l.map(function (t) { return t.folder; });
+       var r = recOf(1044), fin = r && r.steps[7].state === 'todo' && r.steps[4].state === 'done' && l.some(function (t) { return t.uid === 1044; });
        l.forEach(function (t) { data.splice(data.indexOf(t), 1); });
-       return {cmd: 'kaimail_file ' + JSON.stringify({uids: l.map(function (t) { return String(t.uid); })}), a: l.length + ' 件を振り分けました（' + a.join('・') + '）。受信箱には動きのあるものだけが残っています。', uids: []}; }}
+       if (fin) check(r, 8, 'done', '受信箱に、この件のメールが残っていない');
+       return {cmd: 'kaimail_file ' + JSON.stringify({uids: l.map(function (t) { return String(t.uid); })}) + (fin ? '\nkaimail_check {"record":"' + r.id + '","step":8,"note":"受信箱に残っていない"}' : ''), a: l.length + ' 件を振り分けました（' + a.join('・') + '）。受信箱には動きのあるものだけが残っています。' + (fin ? '出荷連絡の手順書は、全部済みになりました。' : ''), uids: []}; }}
   ];
   function renderAsks() {
     var box = document.getElementById('asks');
     box.innerHTML = ASKS.map(function (x, i) { return '<button type="button" class="ask" data-i="' + i + '"' + (x.ok() ? '' : ' disabled') + '>' + esc(x.q) + '</button>'; }).join('');
     box.querySelectorAll('.ask').forEach(function (b) { b.addEventListener('click', function () {
       var x = ASKS[+b.dataset.i]; if (!x.ok()) return; var r = x.run(); save();
-      log.unshift('<div class="q">' + esc(x.q) + '</div><pre>MCP ▸ ' + esc(r.cmd) + '</pre><p class="a">' + esc(r.a) + '</p>');
+      log.unshift('<div class="q">' + esc(x.q) + '</div><p class="a">' + esc(r.a) + '</p>' + (r.draft ? '<div class="draft"><b>下書き（まだ送っていない）</b>宛先: ' + esc(r.draft.to) + '\n件名: ' + esc(r.draft.subj) + '\n\n' + esc(r.draft.body) + '</div>' : '') + '<pre>MCP ▸ ' + esc(r.cmd) + '</pre>');
       document.getElementById('log').innerHTML = log.join(''); render(r.uids);
     }); });
   }
-  document.getElementById('reset').addEventListener('click', function () { try { localStorage.removeItem(KEY); } catch (e) {} log = []; document.getElementById('log').innerHTML = ''; load(); render(); toast('はじめの状態に戻しました'); });
+  document.getElementById('reset').addEventListener('click', function () { try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); } catch (e) {} log = []; recs = []; cur = 'ship-notice'; document.getElementById('log').innerHTML = ''; load(); render(); toast('はじめの状態に戻しました'); });
   document.getElementById('copy').addEventListener('click', function (e) {
     var s = e.currentTarget.dataset.copy;
     (navigator.clipboard ? navigator.clipboard.writeText(s) : Promise.reject()).then(function () { toast('紹介文とURLをコピーしました'); }, function () { prompt('コピーしてください', s); });
   });
-  load(); render();
+  load(); loadRecs(); render();
 })();
 </script>
 <script src="https://kurage.exbridge.jp/partner-bar.js" defer></script>
