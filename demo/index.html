@@ -117,6 +117,11 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
 .modal .mhead{font-size:12px;color:#5b6575;margin-bottom:8px}
 .modal .mail{border-top:1px solid #e5e9ef;padding:8px 0;white-space:pre-wrap;font-size:14px}
 .modal .mail b{display:block;font-size:12px;color:#5b6575;font-weight:400}
+.modal .murl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px;padding:8px 10px;background:#eef6ff;border:1px solid #b9d7f5;border-radius:6px;font-size:13px}
+.modal .murl span{font-weight:600;color:#1d4f80;white-space:nowrap}
+.modal .murl input{flex:1 1 220px;min-width:0;padding:4px 6px;border:1px solid #c8d4e0;border-radius:4px;background:#fff;color:#1d2433;font-family:monospace;font-size:12px}
+.modal .murl button{border-color:#1d6fb8;background:#1d6fb8;color:#fff}
+.modal .murl small{color:#555}
 .modal button{border:1px solid #c9d1db;background:#fff;border-radius:6px;padding:4px 12px;cursor:pointer;font-family:inherit}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:30}
 @media (max-width:1100px){.app{grid-template-columns:minmax(0,1fr)}.ai{position:static}}
@@ -173,6 +178,9 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
     <div><b>督促どきが分かる</b>相手待ちのまま、急ぎは2日・急がないものは7日を過ぎると「督促どき」と出ます。日数は設定で変えられます。</div>
     <div><b>勝手に判定しない</b>列も優先度も、人がボードで変えるか、人が指示した AI が変えます。推し量りで動かすことはしません。</div>
     <div><b>データベースが要らない</b>状態はメールに付ける IMAP のキーワードで持ちます。同じ受信箱を見る人は、誰が開いても同じボードです。</div>
+    <div><b>メールの URL をコピー</b>メールを開くと、その1通を指す URL とコピーボタンが出ます。コピーした URL とアカウントを AI に貼れば、どのメールの話かがそのまま伝わります。</div>
+    <div><b>完了はフォルダへ振り分け</b>完了にしたやりとりを、仕入先のドメインや件名の言葉で決めたフォルダへ、1件ずつ、またはまとめて移します。</div>
+    <div><b>カードにメモ</b>カードごとに「次にやること」を書いておけます。同じ受信箱を見る人にも伝わります。</div>
     <div><b>受発注の画面へつなぐ</b>件名の受注番号を拾って、受発注システムの案件へのリンクをカードに出せます（Kurage Order Desk と組み合わせられます）。</div>
   </div>
 </section>
@@ -197,7 +205,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
 </footer>
 </div>
 
-<div class="modal" id="modal"><div><h3 id="m-subj"></h3><div class="mhead" id="m-head"></div><div id="m-body"></div><p><button type="button" id="m-close">閉じる</button></p></div></div>
+<div class="modal" id="modal"><div><h3 id="m-subj"></h3><div class="mhead" id="m-head"></div><div class="murl"><span>このメールのURL</span><input type="text" id="m-url" readonly aria-label="このメールのURL"><button type="button" id="m-copy">コピー</button><small id="m-user"></small></div><div id="m-body"></div><p><button type="button" id="m-close">閉じる</button></p></div></div>
 
 <script>
 (function () {
@@ -298,8 +306,20 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
     document.getElementById('m-subj').textContent = t.subj;
     document.getElementById('m-head').textContent = t.who + '・' + t.mails.length + '通・列: ' + NAMES[t.state] + '・優先度: ' + PRIO[t.prio];
     document.getElementById('m-body').innerHTML = t.mails.map(function (m) { return '<div class="mail"><b>' + esc(m[0]) + '</b>' + esc(m[1]) + '</div>'; }).join('');
+    // 実物と同じく、その1通を指す URL とアカウントをコピーできる（架空の住所）
+    document.getElementById('m-url').value = MAIL_BASE + '?_task=mail&_mbox=INBOX&_uid=' + t.uid + '&_action=show';
+    document.getElementById('m-user').textContent = MAIL_USER;
+    document.getElementById('m-copy').textContent = 'コピー';
     document.getElementById('modal').classList.add('on');
   }
+  var MAIL_BASE = 'https://mail.kurage-shoji.example/', MAIL_USER = 'info@kurage-shoji.example';
+  document.getElementById('m-url').addEventListener('click', function () { this.select(); });
+  document.getElementById('m-copy').addEventListener('click', function () {
+    var b = this, inp = document.getElementById('m-url'), text = inp.value + '\n（アカウント: ' + MAIL_USER + '）';
+    var done = function () { b.textContent = 'コピーしました'; toast('メールの URL とアカウントをコピーしました'); setTimeout(function () { b.textContent = 'コピー'; }, 2000); };
+    var old = function () { inp.select(); try { document.execCommand('copy'); } catch (e) {} done(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old();
+  });
   document.getElementById('m-close').addEventListener('click', function () { document.getElementById('modal').classList.remove('on'); });
   document.getElementById('modal').addEventListener('click', function (e) { if (e.target.id === 'modal') e.currentTarget.classList.remove('on'); });
   // AI に頼む（デモは決まった頼み方だけ。実際は AI が MCP の窓口 kaimail_mcp.py の道具を呼ぶ）

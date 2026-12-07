@@ -38,5 +38,14 @@ with sync_playwright() as p:
             print("コピー文", copy[:40], "… X", "text=" in x and "url=" in x)
             ok &= "kb-p-hi" in hi and st == "wait" and left == 0 and log == 3
             pg.screenshot(path=str(out / "pc_after.png"), full_page=True)
+        # メールを開くと、その1通の URL とコピーボタンが出る（URL は uid を指し、横にはみ出さない）
+        first = pg.locator(".kb-card").first; uid = first.get_attribute("data-uid")
+        first.locator(".kb-subj").click(); pg.wait_for_timeout(300)
+        murl = pg.locator("#m-url").input_value(); pg.locator("#m-copy").click(); pg.wait_for_timeout(200)
+        btn = pg.locator("#m-copy").inner_text(); sw2 = pg.evaluate("document.documentElement.scrollWidth")
+        box = pg.locator(".murl").bounding_box()
+        print(name, "メールのURL", murl, "ボタン", btn, "枠の右端", round(box["x"] + box["width"]), "/", w)
+        ok &= f"_uid={uid}&_action=show" in murl and btn == "コピーしました" and sw2 <= w and box["x"] + box["width"] <= w
+        pg.screenshot(path=str(out / f"{name}_mail.png"))
     b.close()
 print("結果:", "OK" if ok else "NG")

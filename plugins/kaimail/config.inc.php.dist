@@ -34,3 +34,6 @@ $config['kaimail_order_label'] = '案件';
 // 相手待ちの「督促どき」を出すまでの日数（急ぎ・急がない）。通常は下の stale_days で日数が赤くなる
 $config['kaimail_nudge_days'] = ['hi' => 2, 'low' => 7];
 $config['kaimail_stale_days'] = 3;
+
+// メールを開いた画面に「このメールのURL」とコピーボタンを出す（AI に「このメール」と渡すため）。出さないなら false
+$config['kaimail_message_url'] = true;

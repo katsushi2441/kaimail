@@ -12,6 +12,7 @@
  * 列は IMAP の印（キーワード）kb_todo / kb_wait / kb_done で、やりとりの全部のメールに付ける。
  * 印の無いやりとりは、自分たち以外から届いたメールがあれば「要対応」、こちらから送っただけなら「相手待ち」に出る（2026-12-07）。
  * 印は最後に相手から届いたメールで見るので、相手から新しく届くと要対応に戻る。
+ * メールを開いた画面には、その1通を指す URL とコピーボタンを出す（AI に「このメール」と渡すため。設定 kaimail_message_url で消せる・2026-12-07）。
  * 完了のカードは「振り分ける」で受信箱からフォルダへ移す（行き先は設定 config.inc.php の決まり。項目は config.inc.php.dist）。
  *
  * 優先度（2026-12-04 ユーザー指示「「急ぎ／通常／急がない」の3段階、督促の目安は、日数は急ぎ2日と急がない7日で」）:
@@ -48,6 +49,7 @@ class kaimail extends rcube_plugin
             'order_label' => (string) $c->get('kaimail_order_label', '案件'),
             'nudge' => (array) $c->get('kaimail_nudge_days', ['hi' => 2, 'low' => 7]) + ['hi' => 2, 'low' => 7],
             'stale' => (int) $c->get('kaimail_stale_days', 3),
+            'message_url' => (bool) $c->get('kaimail_message_url', true),
         ];
         $this->register_action('plugin.kaimail', [$this, 'page']);
         $this->register_action('plugin.kaimail_set', [$this, 'set_state']);
@@ -56,9 +58,15 @@ class kaimail extends rcube_plugin
         $this->register_action('plugin.kaimail_prio', [$this, 'set_prio']);
 
         $rcmail = rcmail::get_instance();
-        if ($rcmail->task === 'mail' && empty($rcmail->action)) {
+        $showing = in_array((string) $rcmail->action, ['show', 'preview'], true);
+        if ($rcmail->task === 'mail' && (empty($rcmail->action) || ($showing && $this->cfg['message_url']))) {
             $this->include_script('kaimail.js');
             $this->include_stylesheet('kaimail.css');
+            if ($showing) {
+                // メールを開いた画面に、その1通を指す URL とコピーボタンを出す（AI に渡すときにどの受信箱かも分かるよう、アカウントも付ける）
+                $rcmail->output->set_env('kaimail_message_url', true);
+                $rcmail->output->set_env('kaimail_user', (string) $rcmail->get_user_name());
+            }
         }
     }
 

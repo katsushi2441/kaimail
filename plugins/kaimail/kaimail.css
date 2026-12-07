@@ -1,2 +1,7 @@
 .kaimail-board-link{display:block;margin:8px 10px 6px;padding:8px 10px;border-radius:6px;background:#1f6feb;color:#fff!important;font-weight:600;text-align:center;text-decoration:none!important}
 .kaimail-board-link:hover{background:#1858c4}
+.kaimail-message-url{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 12px;padding:8px 10px;background:#eef6ff;border:1px solid #b9d7f5;border-radius:6px;font-size:13px}
+.kaimail-message-url-label{font-weight:600;color:#1d4f80;white-space:nowrap}
+.kaimail-message-url-input{flex:1 1 260px;min-width:0;padding:4px 6px;border:1px solid #c8d4e0;border-radius:4px;background:#fff;color:#1d2433;font-family:monospace;font-size:12px}
+.kaimail-message-url-copy{padding:4px 12px;border:1px solid #1d6fb8;border-radius:4px;background:#1d6fb8;color:#fff;cursor:pointer}
+.kaimail-message-url-user{color:#555;font-size:12px}
