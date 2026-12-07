@@ -10,7 +10,7 @@
  * 1件を1枚のカードにして「要対応」「相手待ち」「完了」の3列に並べる。
  * 列は人が決める（ボードで動かす・AI に指示して kmail/scripts/board.py で変える）。自動では決めない。
  * 列は IMAP の印（キーワード）kb_todo / kb_wait / kb_done で、やりとりの全部のメールに付ける。
- * 印の無いやりとりは、自分たち以外から届いたメールがあれば「要対応」、こちらから送っただけなら「未設定」に出る。
+ * 印の無いやりとりは、自分たち以外から届いたメールがあれば「要対応」、こちらから送っただけなら「相手待ち」に出る（2026-12-07）。
  * 印は最後に相手から届いたメールで見るので、相手から新しく届くと要対応に戻る。
  * 完了のカードは「振り分ける」で受信箱からフォルダへ移す（行き先は設定 config.inc.php の決まり。項目は config.inc.php.dist）。
  *
@@ -68,7 +68,7 @@ class kaimail extends rcube_plugin
     {
         $rcmail = rcmail::get_instance();
         $error = null;
-        $cols = ['none' => [], 'todo' => [], 'wait' => [], 'done' => []];
+        $cols = ['todo' => [], 'wait' => [], 'done' => []];
         try {
             foreach ($this->threads() as $t) {
                 $cols[$t['state']][] = $t;
@@ -94,7 +94,6 @@ class kaimail extends rcube_plugin
     {
         $h = static fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
         $titles = [
-            'none' => ['未設定', 'こちらから送っただけで、まだ列を決めていないやりとり'],
             'todo' => ['要対応', 'こちらが動く番。相手から新しく届いたメールはまずここ'],
             'wait' => ['相手待ち', 'こちらが返した・送って返事を待っている'],
             'done' => ['完了', 'やることが済んだ。振り分けると受信箱から消える'],
@@ -421,11 +420,11 @@ class kaimail extends rcube_plugin
             $incoming = array_values(array_filter($xs, static fn ($x) => !$x['ours']));
             $lastIn = $incoming ? end($incoming) : null;
             // 列は人が決める（ボードで動かす・AI に指示して変える）。自動では決めない（2026-12-04「自動判定とかしようとしないでよ」）
-            // 印は最後に相手から届いたメールで見る。相手から新しいメールが来たら、そのメールには印が無いので「未設定」に出る
+            // 印は最後に相手から届いたメールで見る。相手から新しいメールが来たら、そのメールには印が無いので「要対応」に戻る
             $ref = $lastIn ?: $last;
             // 列の印が無いとき: 自分たち以外から届いたメールがあれば要対応（2026-12-04「受信箱に俺以外から届いたメールはまず要対応にしようよ」）。
-            // こちらから送っただけのやりとりは未設定
-            $state = $lastIn ? 'todo' : 'none';
+            // こちらから送っただけのやりとりは相手待ち（2026-12-07「こっちから送ったメールは、ボードでは、相手待ちにすべき」）
+            $state = $lastIn ? 'todo' : 'wait';
             foreach (['kb_done' => 'done', 'kb_todo' => 'todo', 'kb_wait' => 'wait'] as $f => $s) {
                 if (!empty($ref['flags'][$f])) {
                     $state = $s;

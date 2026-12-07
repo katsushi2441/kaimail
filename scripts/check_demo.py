@@ -19,7 +19,7 @@ with sync_playwright() as p:
         pg.on("request", lambda r: track.append(r.url) if "simpletrack.php" in r.url else None)
         pg.goto(url); pg.wait_for_timeout(1200)
         pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(800)
-        cnt = {s: pg.locator(f".kb-col[data-state={s}] .kb-card").count() for s in ("none", "todo", "wait", "done")}
+        cnt = {s: pg.locator(f".kb-col[data-state={s}] .kb-card").count() for s in ("todo", "wait", "done")}
         nudge = pg.locator(".kb-nudge").count()
         sw = pg.evaluate("document.documentElement.scrollWidth")
         print(name, "列", cnt, "督促どき", nudge, "横幅", sw, "/", w, "計測", len(track), "エラー", errs)

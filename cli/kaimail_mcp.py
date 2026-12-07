@@ -25,7 +25,7 @@ UIDS = {"type": "array", "items": {"type": "string"}, "minItems": 1,
 
 TOOLS = [
     {"name": "kaimail_board",
-     "description": "受信箱のボードを読む。やりとりごとに 列（none=未設定/todo=要対応/wait=相手待ち/done=完了）・優先度（hi=急ぎ/normal=通常/low=急がない）・"
+     "description": "受信箱のボードを読む。やりとりごとに 列（todo=要対応/wait=相手待ち/done=完了）・優先度（hi=急ぎ/normal=通常/low=急がない）・"
                     "最後のメールからの日数・督促どき（nudge）・振り分け先のフォルダ を返す。読むだけで何も変えない。",
      "inputSchema": {"type": "object", "properties": {
          "state": {"type": "string", "enum": list(B.NAMES), "description": "この列だけに絞る（省略で全部）"},

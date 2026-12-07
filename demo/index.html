@@ -55,7 +55,7 @@ a{color:#1f6feb}
 .demo-head button{margin-left:auto;border:1px solid #c9d1db;background:#fff;border-radius:8px;padding:4px 12px;cursor:pointer;font-family:inherit}
 .app{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
 .app>*{min-width:0}
-.kb-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.kb-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
 .kb-col{background:#e9edf2;border-radius:10px;padding:10px;min-height:200px;min-width:0}
 .kb-col.kb-over{outline:3px dashed #1f6feb;outline-offset:-3px}
 .kb-col-head h3{margin:2px 0 2px;font-size:16px}.kb-col-head p{margin:0 0 8px;color:#5b6575;font-size:12px;line-height:1.5}
@@ -225,11 +225,11 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
      mails: [['もりの建設 佐藤', '発電機の燃料はどこまで入れればよいですか。'], ['くらげ商事', '給油口の赤い線までです。取扱説明書の12ページにあります。'], ['もりの建設 佐藤', 'わかりました。ありがとうございます。']]},
     {uid: 1044, who: 'うみの電機 営業部', subj: '【出荷のお知らせ】LED投光器 50W ×10', state: 'todo', prio: 'normal', days: 0, order: '1031', folder: '仕入先.うみの電機',
      mails: [['うみの電機 営業部', '本日出荷いたしました。送り状番号は 1234-5678-9012 です。']]},
-    {uid: 1033, who: 'なぎさ工務店 様', subj: '【見積依頼】高圧洗浄機の後継機について', state: 'none', prio: 'normal', days: 5, folder: 'お客様.なぎさ工務店',
+    {uid: 1033, who: 'なぎさ工務店 様', subj: '【見積依頼】高圧洗浄機の後継機について', state: 'wait', prio: 'normal', days: 5, folder: 'お客様.なぎさ工務店',
      mails: [['くらげ商事', '以前お買い上げの高圧洗浄機の後継機のご案内です。ご入用でしたらお知らせください。']]}
   ];
   var data, log = [];
-  function load() { try { data = JSON.parse(localStorage.getItem(KEY)); } catch (e) { data = null; } if (!data || !data.length) data = JSON.parse(JSON.stringify(SEED)); }
+  function load() { try { data = JSON.parse(localStorage.getItem(KEY)); } catch (e) { data = null; } if (!data || !data.length) data = JSON.parse(JSON.stringify(SEED)); data.forEach(function (t) { if (t.state === 'none') t.state = 'wait'; }); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function byUid(u) { for (var i = 0; i < data.length; i++) if (data[i].uid === u) return data[i]; return null; }
@@ -253,7 +253,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
   }
   function render(flash) {
     var b = document.getElementById('board'), h = '';
-    ['none', 'todo', 'wait', 'done'].forEach(function (st) {
+    ['todo', 'wait', 'done'].forEach(function (st) {
       var list = data.filter(function (t) { return t.state === st; });
       list.sort(function (a, c) { var r = {hi: 0, normal: 1, low: 2}; return (r[a.prio] - r[c.prio]) || (c.days - a.days); });
       h += '<section class="kb-col" data-state="' + st + '"><div class="kb-col-head"><h3>' + NAMES[st] + ' <span class="kb-count">' + list.length + '</span></h3><p>' + DESC[st] + '</p>';

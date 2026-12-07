@@ -3,7 +3,7 @@
 
 ボードの画面（Roundcube プラグイン kaimail）と同じ IMAP の印を読み書きするので、どちらで変えても同じになる。
   列: kb_todo（要対応）/ kb_wait（相手待ち）/ kb_done（完了）。印が無ければ、相手から届いたメールがあるやりとりは要対応、
-      こちらから送っただけなら未設定。印は最後に相手から届いたメールで見るので、相手から新しく届くと要対応に戻る。
+      こちらから送っただけなら相手待ち。印は最後に相手から届いたメールで見るので、相手から新しく届くと要対応に戻る。
   優先度: kb_hi（急ぎ）/ kb_low（急がない）。無ければ通常。やりとりのどれか1通に付いていればそのやりとりの優先度。
 この道具は判定をしない。列も優先度も、指示されたとおりに付けるだけ。
 
@@ -123,7 +123,7 @@ def load(M, cfg, user):
         xs.sort(key=lambda x: x["t"])
         inc = [x for x in xs if not x["ours"]]
         ref = inc[-1] if inc else xs[-1]
-        state = next((v for k, v in STATES.items() if k in ref["flags"]), "todo" if inc else "none")
+        state = next((v for k, v in STATES.items() if k in ref["flags"]), "todo" if inc else "wait")
         prio = "hi" if any("kb_hi" in x["flags"] for x in xs) else "low" if any("kb_low" in x["flags"] for x in xs) else "normal"
         threads.append(dict(xs=xs, ref=ref, state=state, prio=prio, uids=[x["uid"] for x in xs], last=xs[-1]))
     return threads
@@ -172,7 +172,7 @@ def board_rows(threads, cfg):
 
 def board_text(rows):
     out = []
-    for st in NAMES:
+    for st in ("todo", "wait", "done"):   # 未設定の列は無い（印が無ければ要対応か相手待ちに出る）
         items = [r for r in rows if r["state"] == st]
         out.append(f"■ {NAMES[st]}（{len(items)}件）")
         for r in items:

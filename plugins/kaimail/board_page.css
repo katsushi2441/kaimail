@@ -5,7 +5,7 @@ body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;
 .kb-back,.kb-reload{color:#1f6feb;text-decoration:none}.kb-reload{margin-left:auto}
 .kb-sub{color:#6b7585;font-size:13px}
 .kb-error{margin:12px 18px;padding:10px;background:#fdecea;border:1px solid #f5c2c0;border-radius:6px}
-.kb-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:14px 18px;align-items:start}
+.kb-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:14px 18px;align-items:start}
 .kb-col{background:#e9edf2;border-radius:10px;padding:10px;min-height:200px}
 .kb-col.kb-over{outline:3px dashed #1f6feb;outline-offset:-3px}
 .kb-col-head h2{margin:2px 0 2px;font-size:16px}.kb-col-head p{margin:0 0 8px;color:#5b6575;font-size:12px}
