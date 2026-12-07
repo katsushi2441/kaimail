@@ -5,3 +5,15 @@
 .kaimail-message-url-input{flex:1 1 260px;min-width:0;padding:4px 6px;border:1px solid #c8d4e0;border-radius:4px;background:#fff;color:#1d2433;font-family:monospace;font-size:12px}
 .kaimail-message-url-copy{padding:4px 12px;border:1px solid #1d6fb8;border-radius:4px;background:#1d6fb8;color:#fff;cursor:pointer}
 .kaimail-message-url-user{color:#555;font-size:12px}
+.kaimail-recipient-views{margin:8px 8px 12px;padding:8px;border:1px solid rgba(0,0,0,.08);border-radius:6px;background:rgba(255,255,255,.72)}
+.kaimail-recipient-title{margin:0 0 6px;color:#5b6770;font-size:12px;font-weight:700}
+.kaimail-recipient-view,.kaimail-recipient-reset{display:block;width:100%;min-height:32px;margin:4px 0;padding:6px 8px;border:1px solid #d5dde5;border-radius:4px;background:#fff;color:#24313a;font-size:12px;font-weight:700;text-align:left;cursor:pointer;word-break:break-all}
+.kaimail-recipient-view:hover,.kaimail-recipient-reset:hover,.kaimail-recipient-view.selected{border-color:#37a3d7;background:#eaf6fd;color:#095d85}
+.kaimail-attachments{margin:6px 14px 10px;padding:10px 12px;border:2px solid #f0b429;border-radius:10px;background:#fff8e6}
+.kaimail-att-title{font-weight:700;font-size:15px;margin:0 0 6px;color:#7a4b00}
+.kaimail-att-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f3dca6}
+.kaimail-att-row:first-of-type{border-top:0}
+.kaimail-att-name{font-weight:700;word-break:break-all;flex:1 1 260px;color:#1d2433}
+.kaimail-att-size{color:#6b5a3a;font-size:12px}
+.kaimail-att-btn{display:inline-block;padding:7px 14px;border-radius:8px;background:#1f6feb;color:#fff!important;font-weight:700;text-decoration:none!important}
+.kaimail-att-btn.kaimail-att-dl{background:#0f8a86}

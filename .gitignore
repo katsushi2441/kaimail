@@ -2,3 +2,6 @@ plugins/kaimail/config.inc.php
 outputs/
 __pycache__/
 *.pyc
+kaimail.env
+*.env
+!*.env.example

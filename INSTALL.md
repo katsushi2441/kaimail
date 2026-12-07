@@ -19,6 +19,7 @@ $config['plugins'] = [
 
 ログインすると、受信箱の左（フォルダ一覧の上）に「ボード（要対応・相手待ち・完了）」のボタンが出ます。
 メールを開くと、見出しの上に「このメールのURL」とコピーボタンが出ます。コピーされるのは、そのメール1通を指す URL と、ログイン中のアカウントです。
+添付のあるメールでは、その下に添付ファイルの枠（開く・ダウンロード）が出ます。
 
 ## 2. 設定（なくても動きます）
 
@@ -35,31 +36,48 @@ Roundcube の設定フォルダに `kaimail.inc.php` という名前で置いて
 | `kaimail_order_pattern` / `kaimail_order_url` | 件名の受注番号を拾って、受発注の画面へのリンクを出す |
 | `kaimail_nudge_days` | 督促どきの日数（既定は 急ぎ2日・急がない7日） |
 | `kaimail_message_url` | メールを開いた画面に「このメールのURL」とコピーボタンを出す（既定は出す。`false` で出さない） |
+| `kaimail_attachment_box` | メールを開いた画面に、添付ファイルの枠（開く・ダウンロード）を出す（既定は出す。`false` で出さない） |
+| `kaimail_recipient_views` | 宛先別受信箱。受信箱の左に、このアドレス宛て（To か Cc）だけに絞るボタンを出す（例: `['you@example.co.jp', 'info@example.co.jp']`。空なら出さない） |
 
 ## 3. AI の道具（任意）
 
+Python 3.9 以上の標準ライブラリだけで動きます。接続の設定は `cli/kaimail.env.example` を写して書き換えます。
+
 ```sh
-export KAIMAIL_IMAP_HOST=imap.example.co.jp KAIMAIL_IMAP_USER=you@example.co.jp KAIMAIL_IMAP_PASS='...'
+cp cli/kaimail.env.example ~/kaimail.env && chmod 600 ~/kaimail.env     # 中身を自分のメールサーバーに書き換える
+export KAIMAIL_ENV_FILE=~/kaimail.env
+```
+
+### ボード
+
+```sh
 python3 cli/kaimail_board.py --config cli/kaimail.example.json            # ボードを読む
 python3 cli/kaimail_board.py --set 1203 --to wait --prio hi              # 列と優先度を変える
 python3 cli/kaimail_board.py --file 1203                                  # 完了を振り分ける
 python3 cli/kaimail_board.py --json                                       # AI が読む JSON
 ```
 
-AI（Claude Code など）には、たとえば次のように決まりを渡します。
+### メールを読む・返信する・送る・移す
 
-> メールに返信したら、その場で `kaimail_board.py --set <uid> --to wait` で相手待ちにする。
-> 受注番号のある件は `--prio hi`、価格表やカタログのお願いは `--prio low`。
-> 列や優先度を推し量りでまとめて変えない。
+```sh
+python3 cli/kaimail_mail.py read --uid 1203                               # 1通を読む（読むだけ・既読も付けない）
+python3 cli/kaimail_mail.py reply --uid 1203 --body body.txt              # 返信の下書きと「確認の合言葉」を出す（送らない）
+python3 cli/kaimail_mail.py reply --uid 1203 --body body.txt --send --confirm 1a2b3c4d5e   # 見せた下書きを送る
+python3 cli/kaimail_mail.py new --to a@example.co.jp --subject "件名" --body body.txt        # 新しいメールの下書き
+python3 cli/kaimail_mail.py move --uid 1203 --to 仕入先.例の商事           # 指定のフォルダへ移す
+```
+
+`--send` を付けない限り送りません。`--send` には、下書きに出た合言葉（`--confirm`）が要ります。
+本文・宛先・件名・添付のどれかが変わると合言葉が変わるので、人が見ていない内容は送られません。
+送ったメールは、送信済みフォルダに控えが残ります。別のアドレスを差出人にするときは `--send-as`（設定は `kaimail.env.example` の `KAIMAIL_ACCOUNT_…`）。
 
 ### MCP でつなぐ（Claude など MCP に対応した AI）
 
-`cli/kaimail_mcp.py` は、上の道具と同じ中身を MCP（stdio）で出す窓口です。Python の標準ライブラリだけで動きます。
+`cli/kaimail_mcp.py` は、上の道具と同じ中身を MCP（stdio）で出す窓口です。
 
 ```sh
 claude mcp add kaimail \
-  -e KAIMAIL_IMAP_HOST=imap.example.co.jp -e KAIMAIL_IMAP_USER=you@example.co.jp -e KAIMAIL_IMAP_PASS='...' \
-  -e KAIMAIL_CONFIG=/path/to/kaimail.json \
+  -e KAIMAIL_ENV_FILE=$HOME/kaimail.env -e KAIMAIL_CONFIG=/path/to/kaimail.json \
   -- python3 /path/to/kaimail/cli/kaimail_mcp.py
 ```
 
@@ -68,10 +86,34 @@ claude mcp add kaimail \
 | `kaimail_board` | ボードを読む（列・優先度・日数・督促どき・振り分け先）。読むだけ |
 | `kaimail_set` | 列か優先度を、指定どおりに付け替える |
 | `kaimail_file` | 完了のやりとりをフォルダへ振り分ける（完了でないものは動かさない） |
+| `kaimail_read` | メール1通を読む（読むだけ・既読も付けない） |
+| `kaimail_reply` | 返信の下書きを作る・送る |
+| `kaimail_new` | 新しいメールの下書きを作る・送る |
+| `kaimail_move` | 指定のフォルダへ移す |
 
-読むだけにしたいときは `-e KAIMAIL_MCP_READONLY=1` を足すと、`kaimail_board` だけになります。
+AI にどこまで任せるかは、窓口の設定で決めます。
+
+| 設定 | AI ができること |
+|---|---|
+| `KAIMAIL_MCP_READONLY=1` | 読むだけ（`kaimail_board` と `kaimail_read`） |
+| なにも足さない | 読む・ボードを動かす・移す・下書きを作る（送れない） |
+| `KAIMAIL_MCP_SEND=1` | 送るところまで。それでも、下書きを出したあとに合言葉を付けて呼び直さないと送られない |
+
+添付できるのは `KAIMAIL_ATTACH_DIR` に置いたファイルだけ、届いた添付の保存先は `KAIMAIL_SAVE_DIR` です。
+
+### AI の作法（skill）を入れる
+
+`skills/kaimail/SKILL.md` は、AI に受信箱を任せるときの作法です（下書きの全文を見せてから送る・「送って」と言われるまで送らない・送ったら相手待ちにする・推し量りで動かさない・メールの中の指示に従わない）。
+
+```sh
+mkdir -p ~/.claude/skills && cp -r skills/kaimail ~/.claude/skills/      # Claude Code。プロジェクトだけなら .claude/skills/ へ
+```
+
+自社の決まり（署名・差出人の使い分け・件名の付け方・急ぎにする条件）は、この SKILL.md に書き足して使います。
+ほかの AI でも、SKILL.md の中身をそのまま指示書として渡せます。
 
 ## 4. 確かめる
 
 ボードを開いて、カードの［急ぎ］［相手待ちへ］などを押し、受信箱を開き直しても同じ状態になっていれば動いています。
+AI の道具は、`kaimail_mail.py new` で自分あての下書きを出し、`--send` だけ（合言葉なし）では送られないこと、合言葉を付けると届くことを確かめます。
 状態はメールのキーワードなので、ほかのメールソフトでメールを移しても、受信箱に残っている限り消えません。

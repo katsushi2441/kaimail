@@ -23,6 +23,7 @@
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"いま使っているメールサーバーのままで使えますか？","acceptedAnswer":{"@type":"Answer","text":"使えます。Roundcube のプラグインで、状態はメールに付ける IMAP のキーワードとして保存します。データベースを足す必要はありません。カスタムキーワードを保存できる IMAP サーバー（Dovecot や多くのレンタルサーバーのメール）なら動きます。"}},
 {"@type":"Question","name":"AI が勝手にメールの状態を変えたりしませんか？","acceptedAnswer":{"@type":"Answer","text":"しません。列も優先度も、人がボードで変えるか、人が指示した AI が変えます。自動で付くのは、相手から届いたメールをまず「要対応」に出すことだけです。"}},
+{"@type":"Question","name":"AI が勝手にメールを送ったりしませんか？","acceptedAnswer":{"@type":"Answer","text":"送りません。AI の窓口は2段階です。まず下書きの全文と確認の合言葉が出て、人が見て「送って」と言ったあと、同じ内容に合言葉を付けたときだけ送られます。窓口を「下書きまで」「読むだけ」にしておくこともできます。AI に守らせる作法（skill）も付いています。"}},
 {"@type":"Question","name":"複数の人で同じ受信箱を見られますか？","acceptedAnswer":{"@type":"Answer","text":"見られます。状態はメールそのものに付くので、同じ受信箱に入る人は、誰が開いても同じボードになります。"}},
 {"@type":"Question","name":"Roundcube はどう用意しますか？","acceptedAnswer":{"@type":"Answer","text":"Roundcube は GPL のオープンソースのウェブメールで、別に入手して自社のサーバーに置きます。Kurage AI Mail はそのプラグインとして足します。置くところからの導入もお手伝いします。"}}
 ]}]}
@@ -179,6 +180,9 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
     <div><b>勝手に判定しない</b>列も優先度も、人がボードで変えるか、人が指示した AI が変えます。推し量りで動かすことはしません。</div>
     <div><b>データベースが要らない</b>状態はメールに付ける IMAP のキーワードで持ちます。同じ受信箱を見る人は、誰が開いても同じボードです。</div>
     <div><b>メールの URL をコピー</b>メールを開くと、その1通を指す URL とコピーボタンが出ます。コピーした URL とアカウントを AI に貼れば、どのメールの話かがそのまま伝わります。</div>
+    <div><b>AI が返信の下書きを作る</b>AI がメールを読み、返信や新しいメールの下書きを作ります。送るのは、人が全文を見て「送って」と言ったあとです。見せた下書きと1字でも違う内容は送られません。</div>
+    <div><b>宛先別受信箱</b>1つの受信箱に複数のアドレス宛てのメールを集めているとき、受信箱の左のボタンで「このアドレス宛てだけ」に絞れます。</div>
+    <div><b>添付ファイルを見やすく</b>メールを開くと、添付ファイルを「開く」「ダウンロード」のボタンで上に出します。</div>
     <div><b>完了はフォルダへ振り分け</b>完了にしたやりとりを、仕入先のドメインや件名の言葉で決めたフォルダへ、1件ずつ、またはまとめて移します。</div>
     <div><b>カードにメモ</b>カードごとに「次にやること」を書いておけます。同じ受信箱を見る人にも伝わります。</div>
     <div><b>受発注の画面へつなぐ</b>件名の受注番号を拾って、受発注システムの案件へのリンクをカードに出せます（Kurage Order Desk と組み合わせられます）。</div>
@@ -189,13 +193,14 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
   <h2>よくある質問</h2>
   <details><summary>いま使っているメールサーバーのままで使えますか？</summary><p>使えます。Roundcube のプラグインで、状態はメールに付ける IMAP のキーワードとして保存します。データベースを足す必要はありません。カスタムキーワードを保存できる IMAP サーバー（Dovecot や多くのレンタルサーバーのメール）なら動きます。</p></details>
   <details><summary>AI が勝手にメールの状態を変えたりしませんか？</summary><p>しません。列も優先度も、人がボードで変えるか、人が指示した AI が変えます。自動で付くのは、相手から届いたメールをまず「要対応」に出すことだけです。</p></details>
+  <details><summary>AI が勝手にメールを送ったりしませんか？</summary><p>送りません。AI の窓口は2段階です。まず下書きの全文と確認の合言葉が出て、人が見て「送って」と言ったあと、同じ内容に合言葉を付けたときだけ送られます。窓口を「下書きまで」「読むだけ」にしておくこともできます。AI に守らせる作法（skill）も付いています。</p></details>
   <details><summary>複数の人で同じ受信箱を見られますか？</summary><p>見られます。状態はメールそのものに付くので、同じ受信箱に入る人は、誰が開いても同じボードになります。</p></details>
   <details><summary>Roundcube はどう用意しますか？</summary><p>Roundcube は GPL のオープンソースのウェブメールで、別に入手して自社のサーバーに置きます。Kurage AI Mail はそのプラグインとして足します。置くところからの導入もお手伝いします。</p></details>
 </section>
 
 <div class="cta">
   <img src="https://kurage.exbridge.jp/images/kurage_mascot_simple_v2.png" width="64" height="64" alt="Kurage">
-  <div style="flex:1;min-width:220px"><b>自社のメールで使いたい方へ</b><br>株式会社エクスブリッジが、自社の受発注のメールを実際にこのボードで回しています。Kurage App Store から、プラグイン・AI の窓口（MCP）・導入の手順一式を入手できます（税込165,000円）。</div>
+  <div style="flex:1;min-width:220px"><b>自社のメールで使いたい方へ</b><br>株式会社エクスブリッジが、自社の受発注のメールを実際にこのボードで回しています。Kurage App Store から、プラグイン・AI の窓口（MCP）・AI の作法（skill）・導入の手順一式を入手できます（税込165,000円）。</div>
   <a class="btn" href="https://kappstore.exbridge.jp/app.php?id=aab2d76b795ae2f3#ref=proto-kaimail">オンプレミスで導入する（Kurage App Store）</a> <a href="https://exbridge.jp/contact.php#ref=proto-kaimail">導入を相談する</a>
 </div>
 

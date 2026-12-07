@@ -37,3 +37,14 @@ $config['kaimail_stale_days'] = 3;
 
 // メールを開いた画面に「このメールのURL」とコピーボタンを出す（AI に「このメール」と渡すため）。出さないなら false
 $config['kaimail_message_url'] = true;
+
+// メールを開いた画面に、添付ファイルを「開く」「ダウンロード」のボタンで出す枠を出す。出さないなら false
+$config['kaimail_attachment_box'] = true;
+
+// 宛先別受信箱。受信箱の左に、このアドレス宛て（To か Cc）のメールだけに絞るボタンを出す。
+// 1つの受信箱に複数のアドレス宛てのメールを集めているときに使う。空なら出さない。
+// アドレスだけ書くか、['address' => 'info@example.co.jp', 'label' => '通販の窓口'] のように表示名を付ける
+$config['kaimail_recipient_views'] = [
+    // 'you@example.co.jp',
+    // ['address' => 'info@example.co.jp', 'label' => '通販の窓口'],
+];

@@ -14,6 +14,8 @@
  * 印は最後に相手から届いたメールで見るので、相手から新しく届くと要対応に戻る。
  * メールを開いた画面には、その1通を指す URL とコピーボタンを出す（AI に「このメール」と渡すため。設定 kaimail_message_url で消せる・2026-12-07）。
  * 完了のカードは「振り分ける」で受信箱からフォルダへ移す（行き先は設定 config.inc.php の決まり。項目は config.inc.php.dist）。
+ * 受信箱の左には「宛先別受信箱」（設定 kaimail_recipient_views のアドレス宛てだけに絞るボタン）、メールを開いた画面には添付ファイルを
+ * 「開く」「ダウンロード」のボタンで出す枠（設定 kaimail_attachment_box）も出す（自社の Roundcube で使っていた部品を製品に入れた・2026-12-07）。
  *
  * 優先度（2026-12-04 ユーザー指示「「急ぎ／通常／急がない」の3段階、督促の目安は、日数は急ぎ2日と急がない7日で」）:
  * IMAP の印 kb_hi（急ぎ）/ kb_low（急がない）。印が無ければ通常。これも人（と AI への指示）が付ける。自動では決めない。
@@ -50,6 +52,8 @@ class kaimail extends rcube_plugin
             'nudge' => (array) $c->get('kaimail_nudge_days', ['hi' => 2, 'low' => 7]) + ['hi' => 2, 'low' => 7],
             'stale' => (int) $c->get('kaimail_stale_days', 3),
             'message_url' => (bool) $c->get('kaimail_message_url', true),
+            'attachment_box' => (bool) $c->get('kaimail_attachment_box', true),
+            'recipient_views' => $this->recipient_views((array) $c->get('kaimail_recipient_views', [])),
         ];
         $this->register_action('plugin.kaimail', [$this, 'page']);
         $this->register_action('plugin.kaimail_set', [$this, 'set_state']);
@@ -59,15 +63,39 @@ class kaimail extends rcube_plugin
 
         $rcmail = rcmail::get_instance();
         $showing = in_array((string) $rcmail->action, ['show', 'preview'], true);
-        if ($rcmail->task === 'mail' && (empty($rcmail->action) || ($showing && $this->cfg['message_url']))) {
+        if ($rcmail->task === 'mail' && (empty($rcmail->action) || ($showing && ($this->cfg['message_url'] || $this->cfg['attachment_box'])))) {
             $this->include_script('kaimail.js');
             $this->include_stylesheet('kaimail.css');
-            if ($showing) {
+            if ($showing && $this->cfg['message_url']) {
                 // メールを開いた画面に、その1通を指す URL とコピーボタンを出す（AI に渡すときにどの受信箱かも分かるよう、アカウントも付ける）
                 $rcmail->output->set_env('kaimail_message_url', true);
                 $rcmail->output->set_env('kaimail_user', (string) $rcmail->get_user_name());
             }
+            if ($showing && $this->cfg['attachment_box']) {
+                $rcmail->output->set_env('kaimail_attachment_box', true);
+            }
+            if (!$showing && $this->cfg['recipient_views']) {
+                $rcmail->output->set_env('kaimail_recipient_views', $this->cfg['recipient_views']);
+            }
         }
+    }
+
+    /**
+     * 宛先別受信箱の設定を、画面に渡す形（表示名と検索の式）にする。
+     * 設定は「アドレス」だけ、または ['address' => アドレス, 'label' => 表示名]。メールアドレスの形でないものは捨てる。
+     */
+    private function recipient_views(array $conf): array
+    {
+        $out = [];
+        foreach ($conf as $v) {
+            $addr = strtolower(trim((string) (is_array($v) ? ($v['address'] ?? '') : $v)));
+            if (!preg_match('/^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/', $addr)) {
+                continue;
+            }
+            $label = trim((string) (is_array($v) ? ($v['label'] ?? '') : ''));
+            $out[] = ['label' => $label !== '' ? $label : $addr . ' 宛', 'query' => 'to:' . $addr . ' OR cc:' . $addr];
+        }
+        return $out;
     }
 
     // ---------------------------------------------------------------- 画面
