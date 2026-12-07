@@ -10,6 +10,8 @@
  * 画面（ブラウザ）は中継へ直接つなぐ。このプラグインは、ログイン中の人に短い期限の通行証を出す（中継と共有する合言葉で署名）。
  * 合言葉そのものは画面に出さない。
  *
+ * 声でも話せる（聞き取りはブラウザの音声認識。読み上げは端末の声か、中継に設定した読み上げのサーバー）。
+ *
  * やりとりは1件ごとに URL が付き（…&_action=plugin.kaimail_chat&_id=<番号>）、メールサーバーの専用フォルダ（既定 kaimail-chat）にも
  * 1件1通で残る。別の AI のセッションは、その URL を道具（cli/kaimail_chat.py・MCP の kaimail_chat）に渡して読める。
  *
@@ -100,7 +102,7 @@ class kaimail_chat extends rcube_plugin
         echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">'
             . '<meta name="robots" content="noindex,nofollow"><title>AI に頼む - Kurage AI Mail</title>'
-            . '<link rel="stylesheet" href="plugins/kaimail_chat/page.css?v=3"></head><body>'
+            . '<link rel="stylesheet" href="plugins/kaimail_chat/page.css?v=4"></head><body>'
             . '<header class="kc-head"><a class="kc-back" href="./?_task=mail&amp;_mbox=INBOX">← 受信箱</a>'
             . (in_array('kaimail', $plugins, true) ? '<a class="kc-back" href="./?_task=mail&amp;_action=plugin.kaimail">ボード</a>' : '')
             . (in_array('kaimail_playbook', $plugins, true) ? '<a class="kc-back" href="./?_task=mail&amp;_action=plugin.kaimail_playbook">手順書</a>' : '')
@@ -116,13 +118,15 @@ class kaimail_chat extends rcube_plugin
             . '</div>'
             . '<form class="kc-input" id="kc-form" autocomplete="off">'
             . '<div class="kc-mail" id="kc-mail" hidden></div>'
-            . '<div class="kc-row"><textarea id="kc-text" rows="1" placeholder="AI に頼むことを書く" aria-label="AI に頼むこと"' . ($ready ? '' : ' disabled') . '></textarea>'
+            . '<div class="kc-voice-status" id="kc-voice-status" hidden></div>'
+            . '<div class="kc-row"><button type="button" id="kc-mic" class="kc-mic" hidden aria-pressed="false" title="声で話す">声で話す</button><textarea id="kc-text" rows="1" placeholder="AI に頼むことを書く" aria-label="AI に頼むこと"' . ($ready ? '' : ' disabled') . '></textarea>'
             . '<button type="button" id="kc-stop" class="kc-send kc-stop" hidden>止める</button>'
             . '<button type="submit" id="kc-send" class="kc-send"' . ($ready ? '' : ' disabled') . '>送る</button></div>'
-            . '<label class="kc-opt"><input type="checkbox" id="kc-enter" checked> Enter で送る（改行は Shift+Enter）</label>'
+            . '<div class="kc-opts"><label class="kc-opt"><input type="checkbox" id="kc-enter" checked> Enter で送る（改行は Shift+Enter）</label>'
+            . '<label class="kc-opt kc-opt-voice">返事の読み上げ <select id="kc-speak"><option value="off">しない</option><option value="device">端末の声</option></select></label></div>'
             . '</form></main></div>'
             . '<script id="kc-cfg" type="application/json">' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
-            . '<script src="plugins/kaimail_chat/page.js?v=3"></script></body></html>';
+            . '<script src="plugins/kaimail_chat/page.js?v=4"></script></body></html>';
         exit;
     }
 }

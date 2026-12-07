@@ -172,6 +172,7 @@
   function loadThreads() {
     return call('/api/threads').then(function (d) {
       var box = $('kc-threads');
+      V.server(d.tts);
       if (!d.threads.length) { box.innerHTML = '<p class="kc-empty">まだありません</p>'; return; }
       box.innerHTML = '';
       d.threads.forEach(function (t) {
@@ -190,11 +191,12 @@
       if (g !== gen) return;
       state = d.state;
       if (after === 0) { log.innerHTML = ''; $('kc-title').hidden = false; $('kc-title-text').textContent = d.title || ''; document.title = (d.title || 'AI に頼む') + ' - Kurage AI Mail'; }
-      d.events.forEach(function (e) { show(e); after = e.seq; });
+      d.events.forEach(function (e) { show(e); after = e.seq; V.onEvent(e); });
       Object.keys(d.answers || {}).forEach(function (pid) { answered(pid, d.answers[pid]); });
       if (busy && !d.busy) loadThreads();
       showQueue(d.queue);
       setBusy(d.busy);
+      V.tick();
       poll(g);
     }).catch(function (e) {
       if (g !== gen) return;
@@ -204,27 +206,174 @@
       setTimeout(function () { var l = log.querySelector('.kc-lost'); if (l) l.remove(); poll(g); }, 4000);
     });
   }
-  function open(id) {
+  function open(id, keepVoice) {
     gen++; cur = id; after = 0; state = ''; tools = {}; perms = {};
+    if (!keepVoice) V.reset();   // 新しく頼んだ直後は、声での会話を続ける
     showMail();
     if (!id) { $('kc-title').hidden = true; hint(); setBusy(false); return; }
     log.innerHTML = '<div class="kc-note">読み込んでいます…</div>';
     poll(gen);
   }
 
+
+  // ---------------------------------------------------------------- 声で話す
+  // 聞き取りはブラウザの音声認識。読み上げは、端末の声（すぐ出る）か、中継に設定した読み上げのサーバーの声（文ごとに作るので少し待つ）。
+  // 流れ: 「声で話す」→ 聞く → 言い終わると送る → 返事を読み上げる → また聞く。もう一度押すと止まる。
+  // AI が道具の確認を求めたら、声で聞き、「はい」「いいえ」を聞き取って答える（「今後聞かない」は画面のボタンだけ）
+  var V = (function () {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var mic = $('kc-mic'), sel = $('kc-speak'), status = $('kc-voice-status');
+    var on = false, rec = null, listening = false, speaking = false, queue = [], misses = 0, asked = {}, audio = null, hasServer = false;
+    var self = {from: null, sending: false};
+    var SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+    function say(msg, cls) { status.hidden = !msg; status.textContent = msg || ''; status.className = 'kc-voice-status' + (cls ? ' ' + cls : ''); }
+    self.mode = function () { return sel.value; };
+    self.server = function (has) {
+      if (has && !hasServer) {
+        hasServer = true;
+        var o = document.createElement('option'); o.value = 'server'; o.textContent = 'サーバーの声'; sel.appendChild(o);
+        try { if (localStorage.getItem('kaimail-chat-speak') === 'server') sel.value = 'server'; } catch (e) { /* 保存なし */ }
+      }
+    };
+    // 読み上げる文にする: コード・表・URL・記号を落とし、長すぎる返事は途中まで
+    function plain(src) {
+      var t = String(src).replace(/```[\s\S]*?```/g, '（コードは画面を見てください）')
+        .split('\n').filter(function (l) { return !/^\s*\|.*\|\s*$/.test(l); }).join('\n')
+        .replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, '$1').replace(/https?:\/\/\S+/g, 'リンク')
+        .replace(/[`*_#>]/g, '').replace(/^\s*[-・]\s+/gm, '').replace(/\n{2,}/g, '\n').trim();
+      if (t.length > 500) t = t.slice(0, 500).replace(/[^。！？\n]*$/, '') + '。続きは画面を見てください。';
+      return t;
+    }
+    function sentences(t) {   // 文ごとに区切り、短い文はまとめる（サーバーの声は1つ作るのに数秒かかる）
+      var parts = (t.match(/[^。！？!?\n]+[。！？!?\n]?/g) || []).map(function (x) { return x.trim(); }).filter(Boolean), out = [], buf = '';
+      parts.forEach(function (x) { if ((buf + x).length > 70 && buf) { out.push(buf); buf = x; } else buf += x; });
+      if (buf) out.push(buf);
+      return out;
+    }
+    function speakDevice(t, done) {
+      if (!window.speechSynthesis) return done();
+      var u = new SpeechSynthesisUtterance(t); u.lang = 'ja-JP'; u.rate = 1.05;
+      var v = speechSynthesis.getVoices().filter(function (x) { return /^ja/i.test(x.lang); })[0];
+      if (v) u.voice = v;
+      var fin = false, end = function () { if (!fin) { fin = true; done(); } };
+      u.onend = end; u.onerror = end;
+      setTimeout(end, 4000 + t.length * 350);   // 終わりの知らせが来ないブラウザがある
+      speechSynthesis.speak(u);
+    }
+    function fetchAudio(t) {
+      return fetch(CFG.relay + '/api/tts', {method: 'POST', headers: {Authorization: 'Bearer ' + CFG.token, 'Content-Type': 'application/json'}, body: JSON.stringify({text: t})})
+        .then(function (r) { if (!r.ok) throw new Error('tts'); return r.blob(); }).then(function (b) { return URL.createObjectURL(b); });
+    }
+    function speakServer(list, done) {   // 次の文を先に作りながら、順に鳴らす。失敗した文は端末の声で読む
+      var i = 0, next = fetchAudio(list[0]);
+      (function step() {
+        if (i >= list.length || !speaking) return done();
+        var t = list[i], cur = next; i++;
+        next = i < list.length ? fetchAudio(list[i]) : null;
+        if (next) next.catch(function () {});
+        cur.then(function (url) {
+          if (!speaking) return done();
+          var fin = false, end = function () { if (!fin) { fin = true; URL.revokeObjectURL(url); step(); } };
+          audio.onended = end; audio.onerror = end; audio.src = url;
+          var p = audio.play(); if (p && p.catch) p.catch(end);
+        }, function () { speakDevice(t, step); });
+      })();
+    }
+    function pump() {
+      if (speaking || !queue.length) return;
+      if (self.mode() === 'off') { queue = []; return; }
+      speaking = true; stopListen(); say('話しています…');
+      var t = queue.shift(), done = function () { speaking = false; if (queue.length) pump(); else { say(''); self.tick(); } };
+      if (self.mode() === 'server' && hasServer) speakServer(sentences(t), done); else speakDevice(t, done);
+    }
+    function speak(t) { t = plain(t); if (t) { queue.push(t); pump(); } }
+    function quiet() { queue = []; speaking = false; try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* なし */ } if (audio) { try { audio.pause(); } catch (e) { /* なし */ } } }
+    function pendingPerm() {
+      var ids = Object.keys(perms).filter(function (pid) { return !perms[pid].classList.contains('kc-answered'); });
+      return ids.length ? ids[ids.length - 1] : null;
+    }
+    function stopListen() { if (rec && listening) { listening = false; try { rec.abort(); } catch (e) { /* なし */ } } }
+    function heard(t) {
+      var pid = pendingPerm();
+      if (pid) {   // 道具の確認への答え
+        var yes = /^(はい|うん|ええ|オーケー|おーけー|ok|お願い|いいよ|どうぞ|大丈夫)/i.test(t), no = /(いいえ|いえ|だめ|ダメ|やめ|ノー|使わない|止めて)/.test(t);
+        if (yes === no) { speak('はい、か、いいえ、で答えてください。'); return; }
+        call('/api/permission', {id: cur, pid: pid, answer: yes ? 'yes' : 'no'}).catch(function (e) { put(el('p', 'kc-error', esc(explain(e)))); });
+        return;
+      }
+      text.value = t; grow(); self.sending = true; submit();
+    }
+    function listen() {
+      if (!on || listening || speaking || !SR) return;
+      rec = new SR(); rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = false;
+      var got = '', denied = false;
+      rec.onresult = function (ev) {
+        var s = ''; for (var i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript;
+        got = s; if (!pendingPerm()) { text.value = s; grow(); }
+      };
+      rec.onerror = function (ev) { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') denied = true; };
+      rec.onend = function () {
+        var was = listening; listening = false;
+        if (denied) { off(); put(el('p', 'kc-error', 'マイクを使えません。ブラウザの設定で、このページにマイクを許可してください。')); return; }
+        if (!on || !was) return;
+        got = got.trim();
+        if (got) { misses = 0; say('AI が考えています…'); heard(got); return; }
+        if (++misses >= 3) { off(); put(el('div', 'kc-note', '声が聞き取れなかったので、聞くのを止めました。')); return; }
+        self.tick();
+      };
+      try { rec.start(); listening = true; say(pendingPerm() ? '聞いています…（はい・いいえ）' : '聞いています…', 'kc-listen'); } catch (e) { listening = false; }
+    }
+    function off() { on = false; stopListen(); quiet(); say(''); mic.classList.remove('kc-on'); mic.setAttribute('aria-pressed', 'false'); mic.textContent = '声で話す'; }
+    // 聞いてよいときだけ聞く: 話している間と、AI が動いている間（確認の問いを除く）は聞かない
+    self.tick = function () {
+      if (!on || speaking || listening) return;
+      if (busy && !pendingPerm()) { say('AI が考えています…'); return; }
+      listen();
+    };
+    self.onEvent = function (e) {   // 届いた出来事のうち、読み上げの起点より後のものを声にする
+      if (self.from === null || e.seq <= self.from || self.mode() === 'off') return;
+      if (e.kind === 'text') speak(e.text);
+      else if (e.kind === 'error') speak('途中で止まりました。画面を見てください。');
+      else if (e.kind === 'permission' && !e.answer && on && !asked[e.pid]) {
+        asked[e.pid] = 1;
+        speak('確認です。' + toolLabel(e.name) + ' を使ってよいですか。はい、か、いいえ、で答えてください。');
+      }
+    };
+    self.reset = function () { self.from = null; asked = {}; if (on) off(); else quiet(); };
+    self.init = function () {
+      try { var m = localStorage.getItem('kaimail-chat-speak'); if (m === 'off' || m === 'device') sel.value = m; } catch (e) { /* 保存なし */ }
+      sel.addEventListener('change', function () { try { localStorage.setItem('kaimail-chat-speak', sel.value); } catch (e) { /* 保存なし */ } if (sel.value === 'off') quiet(); });
+      if (!SR) return;   // 音声認識の無いブラウザでは、ボタンを出さない（読み上げだけ使える）
+      mic.hidden = false;
+      mic.addEventListener('click', function () {
+        if (on) { off(); return; }
+        on = true; misses = 0; mic.classList.add('kc-on'); mic.setAttribute('aria-pressed', 'true'); mic.textContent = '止める（声）';
+        if (sel.value === 'off') { sel.value = 'device'; }   // 声で話すときは、返事も読み上げる
+        // スマホのブラウザは、押した操作の中で一度鳴らしておかないと、あとの読み上げが鳴らない
+        if (!audio) audio = new Audio();
+        try { audio.src = SILENT; var p = audio.play(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* なし */ }
+        try { if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) { /* なし */ }
+        self.tick();
+      });
+    };
+    return self;
+  })();
+
   // ---------------------------------------------------------------- 送る・止める
   function grow() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight + 2, window.innerHeight * 0.4) + 'px'; }
   function submit() {
+    var byVoice = V.sending; V.sending = false;
     var t = text.value.trim();
     if (!t || sendBtn.disabled) return;
     sendBtn.disabled = true;
     var m = (!cur && mail) ? {uid: mail.uid, mbox: mail.mbox, subject: mail.subject,
       url: PAGE + '?_task=mail&_mbox=' + encodeURIComponent(mail.mbox) + '&_uid=' + encodeURIComponent(mail.uid) + '&_action=show'} : null;
-    call('/api/send', {id: cur || null, text: t, mail: m}).then(function (d) {
+    if (V.mode() !== 'off' && V.from === null) V.from = after;   // ここから後に届く返事を読み上げる
+    call('/api/send', {id: cur || null, text: t, mail: m, voice: byVoice}).then(function (d) {
       text.value = ''; grow(); sendBtn.disabled = false;
       if (!cur) {
         history.replaceState(null, '', PAGE + '?_task=mail&_action=plugin.kaimail_chat&_id=' + d.id);
-        open(d.id); loadThreads();
+        open(d.id, true); loadThreads();
       }
       setBusy(true); log.scrollTop = log.scrollHeight;
     }).catch(function (e) { sendBtn.disabled = false; put(el('p', 'kc-error', esc(explain(e)))); });
@@ -255,6 +404,7 @@
   });
 
   if (!CFG.ready) return;
+  V.init();
   open(cur);
   loadThreads();
   if (!cur && mail) text.focus();

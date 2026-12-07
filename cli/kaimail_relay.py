@@ -18,6 +18,9 @@ Claude Code は Anthropic 公式の部品（Claude Agent SDK）で動かす。�
   KAIMAIL_CHAT_MODE     確認のしかた（既定 default＝許可していない道具は画面で聞く）。acceptEdits など Claude Code の permission mode
   KAIMAIL_CHAT_MODEL    モデル（省くと Claude Code の設定のまま）
   KAIMAIL_CHAT_PROMPT   AI への追加の指示（省くと「画面はスマホでも読む。短く」）
+  KAIMAIL_CHAT_TTS_URL  読み上げのサーバー（任意）。{"text": "…"} を POST すると音声（wav・mp3 など）が返るもの。
+                        無ければ、画面は端末（ブラウザ）の声で読み上げる
+  KAIMAIL_CHAT_VOICE_PROMPT  声で頼まれたときに AI へ添える指示（省くと「短い話し言葉で。表・コード・URL は声にしない」）
   KAIMAIL_CHAT_FOLDER   記録を残すメールサーバーのフォルダ（既定 kaimail-chat）。KAIMAIL_IMAP_* が無ければ、記録はこのマシンにだけ残る
 
 AI が動いている間に送られた指示は積んでおき、いまの返事が終わったら続けて動かす（5件まで。止めると取り消す）。
@@ -35,7 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kaimail_mail as K  # noqa: E402
 import kaimail_chat as C  # noqa: E402
 
-from aiohttp import web  # noqa: E402
+from aiohttp import ClientSession, ClientTimeout, web  # noqa: E402
 from claude_agent_sdk import (  # noqa: E402
     AssistantMessage, ClaudeAgentOptions, ClaudeSDKClient, PermissionResultAllow, PermissionResultDeny,
     ResultMessage, SystemMessage, TextBlock, ToolResultBlock, ToolUseBlock, UserMessage)
@@ -43,6 +46,9 @@ from claude_agent_sdk import (  # noqa: E402
 DEFAULT_PROMPT = ("あなたは Kurage AI Mail の「AI に頼む」の画面で利用者と話しています。画面はスマホでも読まれます。"
                   "返事は短く、横に広い表は使わないでください。利用者への問いかけは、ふつうの文で書いてください。"
                   "この画面からファイルは開けないので、ファイルはリンクにせず、パスをそのまま書いてください。")
+VOICE_PROMPT = ("［いまは音声で会話しています。この返事は読み上げられます。読み上げても分かる短い話し言葉で、3文くらいまでで答えてください。"
+                "表・コード・URL・記号の並びは使わず、長い一覧は件数と大事な点だけを言って、詳しくは画面に出すかを聞いてください］")
+MAX_TTS_TEXT = 400        # 1回の読み上げに渡せる長さ（画面が文ごとに区切って頼む）
 MAX_TOOL_TEXT = 1500      # 画面と記録に残す、道具の入力・結果の長さ
 MAX_WAIT = 25             # 新しい出来事を待つ秒（画面はこれを繰り返す）
 MAX_QUEUE = 5             # AI が動いている間に積める指示の数
@@ -238,6 +244,8 @@ class Relay:
             sys.exit("KAIMAIL_CHAT_USERS（使ってよいログイン名）か KAIMAIL_IMAP_USER を設定してください")
         self.origins = {o.strip().rstrip("/") for o in cfg("ORIGIN").split(",") if o.strip()}
         self.has_imap = bool(os.environ.get("KAIMAIL_IMAP_HOST") and os.environ.get("KAIMAIL_IMAP_USER"))
+        self.tts_url = cfg("TTS_URL")
+        self.tts_lock = asyncio.Lock()   # 読み上げは1つずつ（GPU を取り合わない）
         self.threads = {}
         for p in sorted(self.dir.glob("*.json")):
             try:
@@ -306,13 +314,31 @@ class Relay:
 
     async def list_threads(self, req):
         mine = [t.summary() for t in self.threads.values() if t.doc.get("user", "").lower() == req["user"].lower()]
-        return self.out({"threads": sorted(mine, key=lambda s: s["updated"], reverse=True)})
+        return self.out({"threads": sorted(mine, key=lambda s: s["updated"], reverse=True), "tts": bool(self.tts_url)})
+
+    async def tts(self, req):
+        """文を音声にして返す（読み上げのサーバーへ渡すだけ）。画面が、返事を文ごとに区切って頼む"""
+        text = str((await req.json()).get("text") or "").strip()
+        if not self.tts_url:
+            return self.out({"error": "読み上げのサーバーが設定されていません"}, 404)
+        if not text or len(text) > MAX_TTS_TEXT:
+            return self.out({"error": f"読み上げる文は1字以上 {MAX_TTS_TEXT} 字まで"}, 400)
+        try:
+            async with self.tts_lock, ClientSession(timeout=ClientTimeout(total=90)) as http:
+                async with http.post(self.tts_url, json={"text": text}) as r:
+                    body = await r.read()
+                    if r.status != 200 or not body:
+                        return self.out({"error": f"読み上げのサーバーの返事が {r.status}"}, 502)
+                    return web.Response(body=body, content_type=r.content_type or "audio/wav")
+        except Exception as e:
+            return self.out({"error": f"読み上げのサーバーにつながりません: {type(e).__name__}"}, 502)
 
     async def send(self, req):
         d = await req.json()
         text = str(d.get("text") or "").strip()
         if not text:
             return self.out({"error": "指示が空です"}, 400)
+        spoken = (cfg("VOICE_PROMPT") or VOICE_PROMPT) + "\n" if d.get("voice") else ""   # 声で頼まれたときだけ、AI への指示の前に添える（記録と画面には出さない）
         if len(text) > 20000:
             return self.out({"error": "指示が長すぎます（2万字まで）"}, 400)
         mail = d.get("mail") if isinstance(d.get("mail"), dict) else None
@@ -325,7 +351,7 @@ class Relay:
             if th.busy:   # 動いている間に届いた指示は積んでおき、いまの返事が終わったら続けて動かす
                 if len(th.queue) >= MAX_QUEUE:
                     return self.out({"error": f"順番待ちは {MAX_QUEUE} 件までです。返事が終わるのを待つか、止めてから送ってください"}, 409)
-                th.queue.append({"text": text, "prompt": text})
+                th.queue.append({"text": text, "prompt": spoken + text})
                 await th.changed()
                 return self.out({"id": th.doc["id"], "queued": len(th.queue)})
         else:
@@ -335,9 +361,9 @@ class Relay:
             th = self.threads[tid] = Thread(self, doc)
         await th.add("user", text=text, **({"mail": mail} if mail else {}))
         # メールの画面から頼まれたときは、そのメールの URL を先頭に付けて AI に渡す（利用者が URL を貼ったのと同じ形）
-        prompt = text
+        prompt = spoken + text
         if mail and mail.get("url"):
-            prompt = f"{mail['url']}\n（アカウント: {req['user']}" + (f"・件名: {mail['subject']}" if mail.get("subject") else "") + f"）\n{text}"
+            prompt = f"{mail['url']}\n（アカウント: {req['user']}" + (f"・件名: {mail['subject']}" if mail.get("subject") else "") + f"）\n{spoken}{text}"
         th.task = asyncio.create_task(th.work(prompt))
         th.task.add_done_callback(lambda _t, th=th: asyncio.ensure_future(th.changed()))   # 終わったことを、待っている画面に知らせる
         return self.out({"id": th.doc["id"]})
@@ -404,6 +430,7 @@ class Relay:
         app.router.add_get("/api/events", self.events)
         app.router.add_post("/api/permission", self.permission)
         app.router.add_post("/api/stop", self.stop)
+        app.router.add_post("/api/tts", self.tts)
         app.router.add_route("OPTIONS", "/api/{name}", self.list_threads)
         return app
 
