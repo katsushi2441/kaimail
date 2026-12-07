@@ -17,3 +17,9 @@
 .kaimail-att-size{color:#6b5a3a;font-size:12px}
 .kaimail-att-btn{display:inline-block;padding:7px 14px;border-radius:8px;background:#1f6feb;color:#fff!important;font-weight:700;text-decoration:none!important}
 .kaimail-att-btn.kaimail-att-dl{background:#0f8a86}
+.kaimail-mobile-nav{display:none;gap:8px;padding:8px 10px;background:#f4f6f9;border-bottom:1px solid #dde3ea}
+html.layout-phone .kaimail-mobile-nav,html.layout-small .kaimail-mobile-nav{display:flex}
+.kaimail-mobile-link{flex:1 1 0;min-width:0;padding:9px 8px;border:1px solid #1f6feb;border-radius:6px;background:#fff;color:#1f6feb!important;font-weight:700;text-align:center;text-decoration:none!important}
+.kaimail-mobile-link.kaimail-mobile-board{background:#1f6feb;color:#fff!important}
+@media (max-width:600px){.kaimail-message-url{margin:8px 6px}.kaimail-attachments{margin:6px 6px 10px}.kaimail-att-btn{padding:9px 14px}}
+

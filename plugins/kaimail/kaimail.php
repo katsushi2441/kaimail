@@ -141,7 +141,7 @@ class kaimail extends rcube_plugin
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<meta name="robots" content="noindex,nofollow">'
             . '<title>ボード - Kurage AI Mail</title>'
-            . '<link rel="stylesheet" href="plugins/kaimail/board_page.css?v=3">'
+            . '<link rel="stylesheet" href="plugins/kaimail/board_page.css?v=4">'
             . ($playbook ? '<link rel="stylesheet" href="plugins/kaimail_playbook/board_cards.css?v=1">' : '')
             . '</head><body>'
             . '<header class="kb-head"><a class="kb-back" href="./?_task=mail&amp;_mbox=INBOX">← 受信箱</a>'

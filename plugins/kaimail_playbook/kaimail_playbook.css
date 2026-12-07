@@ -1,2 +1,6 @@
 .kaimail-playbook-link{display:block;margin:0 10px 8px;padding:8px 10px;border:1px solid #1f6feb;border-radius:6px;background:#fff;color:#1f6feb !important;font-weight:700;text-align:center;text-decoration:none !important}
 .kaimail-playbook-link:hover{background:#eef4ff}
+.kaimail-mobile-nav{display:none;gap:8px;padding:8px 10px;background:#f4f6f9;border-bottom:1px solid #dde3ea}
+html.layout-phone .kaimail-mobile-nav,html.layout-small .kaimail-mobile-nav{display:flex}
+.kaimail-mobile-link{flex:1 1 0;min-width:0;padding:9px 8px;border:1px solid #1f6feb;border-radius:6px;background:#fff;color:#1f6feb!important;font-weight:700;text-align:center;text-decoration:none!important}
+

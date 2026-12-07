@@ -6,7 +6,19 @@
     if (!list.length || $('#kaimail-board-link').length) return;
     var a = $('<a id="kaimail-board-link" class="kaimail-board-link" href="./?_task=mail&_action=plugin.kaimail">ボード（要対応・相手待ち・完了）</a>');
     list.before(a);
+    kaimailMobileNav().prepend('<a class="kaimail-mobile-link kaimail-mobile-board" href="./?_task=mail&_action=plugin.kaimail">ボード</a>');
   }
+  // スマホ幅ではフォルダ一覧（左のメニュー）がたたまれて上のボタンが見えないので、メールの一覧の上にも入口を出す。
+  // 表示するかどうかは CSS が決める（elastic が html に付ける layout-phone / layout-small のときだけ）
+  function kaimailMobileNav() {
+    var nav = $('#kaimail-mobile-nav');
+    if (nav.length) return nav;
+    nav = $('<div id="kaimail-mobile-nav" class="kaimail-mobile-nav"></div>');
+    var target = $('#messagelist-content');
+    if (target.length) target.before(nav); else nav = $();
+    return nav;
+  }
+  window.kaimailMobileNav = kaimailMobileNav;
   // メールを開いたとき、そのメール1通を指す URL とコピーボタンを見出しの上に出す。
   // コピーされるのは「URL ＋（アカウント: …）」。AI に貼ると、どの受信箱のどのメールかがそのまま伝わる
   function initKaimailMessageUrl() {
