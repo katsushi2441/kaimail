@@ -20,6 +20,9 @@ Claude Code は Anthropic 公式の部品（Claude Agent SDK）で動かす。�
   KAIMAIL_CHAT_PROMPT   AI への追加の指示（省くと「画面はスマホでも読む。短く」）
   KAIMAIL_CHAT_FOLDER   記録を残すメールサーバーのフォルダ（既定 kaimail-chat）。KAIMAIL_IMAP_* が無ければ、記録はこのマシンにだけ残る
 
+AI が動いている間に送られた指示は積んでおき、いまの返事が終わったら続けて動かす（5件まで。止めると取り消す）。
+コマンド（Bash）の確認は、道具の単位では覚えず、「このコマンド」か「この書き出しのコマンド」（つなぎの記号が無いものだけ）で覚える。
+
 やりとりは1件ごとに KAIMAIL_CHAT_DIR に置き、返事が1つ終わるたびにメールサーバーの専用フォルダへも写す（cli/kaimail_chat.py で読める）。
 1件のやりとりは、1つの Claude Code のセッション（--resume で続きから）。
 
@@ -42,6 +45,8 @@ DEFAULT_PROMPT = ("あなたは Kurage AI Mail の「AI に頼む」の画面で
                   "この画面からファイルは開けないので、ファイルはリンクにせず、パスをそのまま書いてください。")
 MAX_TOOL_TEXT = 1500      # 画面と記録に残す、道具の入力・結果の長さ
 MAX_WAIT = 25             # 新しい出来事を待つ秒（画面はこれを繰り返す）
+MAX_QUEUE = 5             # AI が動いている間に積める指示の数
+SHELL_OPS = re.compile(r"[;&|`<>\n]|\$\(")   # コマンドをつなぐ・埋め込む記号。これが入るコマンドは「書き出しで許可」の対象にしない
 
 
 def cfg(name, default=""):
@@ -66,6 +71,12 @@ def short(v, n=MAX_TOOL_TEXT):
     return s if len(s) <= n else s[:n] + f"…（あと {len(s) - n} 字）"
 
 
+def bash_prefix(cmd):
+    """「この書き出しのコマンドは今後聞かない」に使う書き出し（先頭の2語）。つなぎの記号が入るコマンドには出さない"""
+    parts = cmd.split()
+    return "" if SHELL_OPS.search(cmd) or len(parts) < 2 else " ".join(parts[:2])
+
+
 def result_text(content):
     if isinstance(content, str):
         return content
@@ -82,6 +93,7 @@ class Thread:
         self.task = None          # いま動いている返事
         self.client = None
         self.waiting = {}         # 確認の問い: pid → Future
+        self.queue = []           # AI が動いている間に積まれた指示: [{"text", "prompt"}]
 
     @property
     def busy(self):
@@ -120,23 +132,48 @@ class Thread:
         """許可していない道具を使う前に、画面で聞く"""
         if tool == "AskUserQuestion":
             return PermissionResultDeny(message="この画面では選択肢の道具は使えません。聞きたいことは、ふつうの文で書いてください。")
-        if tool in self.doc.setdefault("allowed", []):
+        d = self.doc
+        cmd = str(tool_input.get("command") or "") if tool == "Bash" else ""
+        if tool == "Bash":
+            # コマンドは道具の単位では覚えない。同じコマンドか、利用者が許した書き出しで始まる（つなぎの記号が無い）コマンドだけ通す
+            if cmd in d.setdefault("allowed_bash", []) or (not SHELL_OPS.search(cmd) and any(
+                    cmd == p or cmd.startswith(p + " ") for p in d.setdefault("allowed_prefix", []))):
+                return PermissionResultAllow(updated_input=tool_input)
+        elif tool in d.setdefault("allowed", []):
             return PermissionResultAllow(updated_input=tool_input)
+        prefix = bash_prefix(cmd) if tool == "Bash" else ""
         pid = secrets.token_hex(6)
         fut = asyncio.get_running_loop().create_future()
         self.waiting[pid] = fut
-        ev = await self.add("permission", pid=pid, name=tool, input=short(tool_input), answer="")
+        ev = await self.add("permission", pid=pid, name=tool, input=cmd or short(tool_input), answer="",
+                            **({"bash": True, "prefix": prefix} if tool == "Bash" else {}))
         try:
             ans = await fut
         finally:
             self.waiting.pop(pid, None)
-        ev["answer"] = {"yes": "はい", "always": "はい（この道具は今後聞かない）", "no": "いいえ"}.get(ans, "止めた")
+        if ans == "prefix" and not prefix:
+            ans = "yes"
+        ev["answer"] = {"yes": "はい", "no": "いいえ",
+                        "always": "はい（このコマンドは今後聞かない）" if tool == "Bash" else "はい（この道具は今後聞かない）",
+                        "prefix": f"はい（「{prefix}」で始まるコマンドは今後聞かない）"}.get(ans, "止めた")
         if ans == "always":
-            self.doc["allowed"].append(tool)
+            (d["allowed_bash"] if tool == "Bash" else d["allowed"]).append(cmd if tool == "Bash" else tool)
+        elif ans == "prefix":
+            d["allowed_prefix"].append(prefix)
         await self.changed()
-        if ans in ("yes", "always"):
+        if ans in ("yes", "always", "prefix"):
             return PermissionResultAllow(updated_input=tool_input)
         return PermissionResultDeny(message="利用者が、この道具を使わないように答えました。進め方を利用者に聞いてください。", interrupt=(ans != "no"))
+
+    async def work(self, prompt):
+        """指示を1つ動かし、その間に積まれた指示があれば、続けて順に動かす"""
+        while True:
+            await self.run(prompt)
+            if not self.queue:
+                return
+            q = self.queue.pop(0)
+            await self.add("user", text=q["text"])
+            prompt = q["prompt"]
 
     async def run(self, text):
         r = self.relay
@@ -285,8 +322,12 @@ class Relay:
             th = self.mine(req, d["id"])
             if not th:
                 return self.out({"error": "このやりとりはありません"}, 404)
-            if th.busy:
-                return self.out({"error": "まだ前の返事の途中です。終わるのを待つか、止めてから送ってください"}, 409)
+            if th.busy:   # 動いている間に届いた指示は積んでおき、いまの返事が終わったら続けて動かす
+                if len(th.queue) >= MAX_QUEUE:
+                    return self.out({"error": f"順番待ちは {MAX_QUEUE} 件までです。返事が終わるのを待つか、止めてから送ってください"}, 409)
+                th.queue.append({"text": text, "prompt": text})
+                await th.changed()
+                return self.out({"id": th.doc["id"], "queued": len(th.queue)})
         else:
             tid = secrets.token_hex(6)
             doc = {"id": tid, "title": re.sub(r"\s+", " ", text)[:40], "user": req["user"], "created": int(time.time()),
@@ -297,7 +338,7 @@ class Relay:
         prompt = text
         if mail and mail.get("url"):
             prompt = f"{mail['url']}\n（アカウント: {req['user']}" + (f"・件名: {mail['subject']}" if mail.get("subject") else "") + f"）\n{text}"
-        th.task = asyncio.create_task(th.run(prompt))
+        th.task = asyncio.create_task(th.work(prompt))
         th.task.add_done_callback(lambda _t, th=th: asyncio.ensure_future(th.changed()))   # 終わったことを、待っている画面に知らせる
         return self.out({"id": th.doc["id"]})
 
@@ -307,7 +348,7 @@ class Relay:
             return self.out({"error": "このやりとりはありません"}, 404)
         after = int(req.query.get("after") or 0)
         wait = min(float(req.query.get("wait") or 0), MAX_WAIT)
-        state = lambda: (len(th.doc["events"]), th.busy, json.dumps([e.get("answer") for e in th.doc["events"] if e["kind"] == "permission"]))
+        state = lambda: (len(th.doc["events"]), th.busy, len(th.queue), json.dumps([e.get("answer") for e in th.doc["events"] if e["kind"] == "permission"]))
         seen = req.query.get("state", "")
         if wait > 0:
             def moved():
@@ -321,6 +362,7 @@ class Relay:
         return self.out({"id": d["id"], "title": d.get("title", ""), "busy": th.busy, "mail": d.get("mail"),
                          "state": hashlib.sha1(repr(state()).encode()).hexdigest()[:12],
                          "events": [e for e in d["events"] if e["seq"] > after],
+                         "queue": [q["text"] for q in th.queue],      # 順番待ちの指示（まだ AI に渡していない）
                          # 答えが付いた確認の問い（前に渡した出来事の書き換え分）
                          "answers": {e["pid"]: e["answer"] for e in d["events"] if e["kind"] == "permission" and e["seq"] <= after and e.get("answer")}})
 
@@ -330,8 +372,8 @@ class Relay:
         fut = th.waiting.get(d.get("pid")) if th else None
         if not fut or fut.done():
             return self.out({"error": "この問いは、もう答えを待っていません"}, 409)
-        if d.get("answer") not in ("yes", "always", "no"):
-            return self.out({"error": "answer は yes・always・no のどれか"}, 400)
+        if d.get("answer") not in ("yes", "always", "prefix", "no"):
+            return self.out({"error": "answer は yes・always・prefix・no のどれか"}, 400)
         fut.set_result(d["answer"])
         return self.out({"ok": True})
 
@@ -341,6 +383,9 @@ class Relay:
         if not th:
             return self.out({"error": "このやりとりはありません"}, 404)
         if th.busy:
+            n, th.queue = len(th.queue), []
+            if n:
+                await th.add("note", text=f"順番待ちの {n} 件も取り消しました")
             for fut in th.waiting.values():
                 if not fut.done():
                     fut.set_result("stop")

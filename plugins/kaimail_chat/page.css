@@ -74,3 +74,7 @@ body.kc-show-list .kc-list{display:block}body.kc-show-list .kc-chat{display:none
 .kc-log{padding:10px}.kc-msg{max-width:100%}
 .kc-opt{display:none}
 }
+.kc-queued{align-self:flex-end;max-width:min(760px,100%);padding:7px 12px;border-radius:12px;border:1px dashed #1f6feb;background:#eef4ff;color:#1d4f80;white-space:pre-wrap;overflow-wrap:anywhere}
+.kc-queued small{display:block;font-size:12px;color:#5b6575}
+.kc-perm-btns button[data-a=always],.kc-perm-btns button[data-a=prefix]{text-align:left;overflow-wrap:anywhere}
+

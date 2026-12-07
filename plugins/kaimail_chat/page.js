@@ -2,7 +2,7 @@
 (function () {
   var CFG = JSON.parse(document.getElementById('kc-cfg').textContent);
   var $ = function (id) { return document.getElementById(id); };
-  var log = $('kc-log'), text = $('kc-text'), sendBtn = $('kc-send'), form = $('kc-form');
+  var log = $('kc-log'), text = $('kc-text'), sendBtn = $('kc-send'), stopBtn = $('kc-stop'), form = $('kc-form');
   var cur = CFG.id || '', after = 0, state = '', busy = false, gen = 0, mail = CFG.mail, tools = {}, perms = {};
   var PAGE = location.origin + location.pathname;
 
@@ -80,7 +80,7 @@
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function nearBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 140; }
   function put(node) {
-    var stick = nearBottom(), w = log.querySelector('.kc-working');
+    var stick = nearBottom(), w = log.querySelector('.kc-queued, .kc-working');   // 順番待ちと「動いています」は、いつも一番下
     if (w) log.insertBefore(node, w); else log.appendChild(node);
     if (stick) log.scrollTop = log.scrollHeight;
   }
@@ -104,8 +104,12 @@
       var p = el('div', 'kc-perm');
       p.appendChild(el('b', '', 'この道具を使ってよいですか: ' + esc(toolLabel(e.name))));
       p.appendChild(el('pre', '', esc(e.input)));
+      // コマンド（Bash）は道具の単位では覚えない。「このコマンド」か「この書き出しのコマンド」で覚える
       var btns = el('div', 'kc-perm-btns',
-        '<button type="button" data-a="yes">はい</button><button type="button" data-a="always">はい（この道具は今後聞かない）</button><button type="button" data-a="no">いいえ</button>');
+        '<button type="button" data-a="yes">はい</button>' +
+        '<button type="button" data-a="always">' + (e.bash ? 'はい（このコマンドは今後聞かない）' : 'はい（この道具は今後聞かない）') + '</button>' +
+        (e.bash && e.prefix ? '<button type="button" data-a="prefix">はい（「' + esc(e.prefix) + '」で始まるコマンドは今後聞かない）</button>' : '') +
+        '<button type="button" data-a="no">いいえ</button>');
       btns.addEventListener('click', function (ev) {
         var a = ev.target.getAttribute && ev.target.getAttribute('data-a');
         if (!a) return;
@@ -131,11 +135,19 @@
   }
   function setBusy(b) {
     busy = b;
-    sendBtn.textContent = b ? '止める' : '送る';
-    sendBtn.classList.toggle('kc-stop', b);
+    stopBtn.hidden = !b;
     var w = log.querySelector('.kc-working');
     if (b && !w) { var stick = nearBottom(); log.appendChild(el('div', 'kc-working', 'AI が動いています…')); if (stick) log.scrollTop = log.scrollHeight; }
     if (!b && w) w.remove();
+  }
+  function showQueue(q) {   // AI が動いている間に送った指示（まだ AI に渡していない）
+    log.querySelectorAll('.kc-queued').forEach(function (n) { n.remove(); });
+    var stick = nearBottom(), w = log.querySelector('.kc-working');
+    (q || []).forEach(function (t, i) {
+      var n = el('div', 'kc-queued'); n.appendChild(el('small', '', '順番待ち ' + (i + 1) + '（いまの返事のあとに送ります）')); n.appendChild(document.createTextNode(t));
+      if (w) log.insertBefore(n, w); else log.appendChild(n);
+    });
+    if (stick) log.scrollTop = log.scrollHeight;
   }
   function hint() {
     log.innerHTML = '';
@@ -181,6 +193,7 @@
       d.events.forEach(function (e) { show(e); after = e.seq; });
       Object.keys(d.answers || {}).forEach(function (pid) { answered(pid, d.answers[pid]); });
       if (busy && !d.busy) loadThreads();
+      showQueue(d.queue);
       setBusy(d.busy);
       poll(g);
     }).catch(function (e) {
@@ -202,7 +215,6 @@
   // ---------------------------------------------------------------- 送る・止める
   function grow() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight + 2, window.innerHeight * 0.4) + 'px'; }
   function submit() {
-    if (busy) { call('/api/stop', {id: cur}).catch(function (e) { put(el('p', 'kc-error', esc(explain(e)))); }); return; }
     var t = text.value.trim();
     if (!t || sendBtn.disabled) return;
     sendBtn.disabled = true;
@@ -218,10 +230,13 @@
     }).catch(function (e) { sendBtn.disabled = false; put(el('p', 'kc-error', esc(explain(e)))); });
   }
   form.addEventListener('submit', function (ev) { ev.preventDefault(); submit(); });
+  stopBtn.addEventListener('click', function () {
+    call('/api/stop', {id: cur}).catch(function (e) { put(el('p', 'kc-error', esc(explain(e)))); });
+  });
   text.addEventListener('input', grow);
   text.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing || ev.keyCode === 229) return;   // 日本語の変換を確定する Enter では送らない
-    if (!$('kc-enter').checked || busy) return;
+    if (!$('kc-enter').checked) return;
     ev.preventDefault(); submit();
   });
   try {
