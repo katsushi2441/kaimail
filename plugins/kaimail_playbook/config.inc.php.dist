@@ -1,0 +1,7 @@
+<?php
+// Kurage AI Mail — 手順書（kaimail_playbook）の設定。なくても動きます。
+// このファイルを config.inc.php に写すか、Roundcube の設定フォルダに kaimail_playbook.inc.php として置きます。
+
+// 手順書と「やったこと」の記録を置く、メールサーバーのフォルダ（受信箱の下）。購読しないので、フォルダ一覧には出ません。
+// AI の道具（cli/kaimail_playbook.py・MCP）は、環境変数 KAIMAIL_PLAYBOOK_FOLDER で同じ名前を指します。
+$config['kaimail_playbook_folder'] = 'kaimail-playbook';

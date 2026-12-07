@@ -9,7 +9,8 @@ Claude などの MCP に対応した AI から、ボードを読む・列と優�
 接続は環境変数 KAIMAIL_IMAP_HOST / KAIMAIL_IMAP_USER / KAIMAIL_IMAP_PASS（KAIMAIL_IMAP_PORT 既定 993）。
 KEY=値 のファイルにまとめて KAIMAIL_ENV_FILE でそのパスを渡してもよい（見本は cli/kaimail.env.example）。
 振り分けの決まりは環境変数 KAIMAIL_CONFIG に JSON のパス（見本は cli/kaimail.example.json）。
-読むだけにしたいときは KAIMAIL_MCP_READONLY=1（kaimail_board と kaimail_read だけを出す）。
+読むだけにしたいときは KAIMAIL_MCP_READONLY=1（kaimail_board・kaimail_read・kaimail_playbook・kaimail_records だけを出す）。
+手順書（kaimail_playbook.py・プラグイン kaimail_playbook と同じデータ）は、読む・やったことを記録する、まで。書き換えの道具は出さない。
 
 メールを送るには KAIMAIL_MCP_SEND=1 と KAIMAIL_SMTP_HOST が要る（無ければ、下書きを作るところまで）。
 送るときも2段階: まず下書き（宛先・件名・本文の全文）と「確認の合言葉」が返る → 人が見て「送って」と言ったら、
@@ -25,9 +26,10 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kaimail_board as B  # noqa: E402
 import kaimail_mail as K  # noqa: E402
+import kaimail_playbook as P  # noqa: E402
 
 K.load_env_file()
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 READONLY = os.environ.get("KAIMAIL_MCP_READONLY") == "1"
 CAN_SEND = os.environ.get("KAIMAIL_MCP_SEND") == "1"
 UIDS = {"type": "array", "items": {"type": "string"}, "minItems": 1,
@@ -90,7 +92,48 @@ MAIL_TOOLS = [
          "to": {"type": "string", "description": "行き先のフォルダ（例: 仕入先.例の商事。受信箱へ戻すなら INBOX）"},
          "from": {"type": "string", "description": "元のフォルダ（省略で受信箱）"}}}},
 ]
-TOOLS = [TOOLS[0], MAIL_TOOLS[0]] if READONLY else TOOLS + MAIL_TOOLS
+PLAYBOOK_TOOLS = [
+    {"name": "kaimail_playbook",
+     "description": "手順書（AI への指示・決まり・確認事項）を読む。id を省くと一覧（区分・名前・どのメール／どの指示にあたるか）が返る。"
+                    "メールの URL や短い指示（「出荷連絡して」など）を受けたら、まず一覧を読んで当たる手順書を選び、"
+                    "利用者に「この手順書で進めます」と示してから、id を付けて全文（やること・確かめること・止まるところ）を読む。"
+                    "当たる手順書が無い・2つに当たるときは、選ばずに利用者に聞く。読むだけで何も変えない。",
+     "inputSchema": {"type": "object", "properties": {"id": {"type": "string", "description": "手順書の id（省略で一覧）"}}},
+     "annotations": {"readOnlyHint": True}},
+    {"name": "kaimail_records",
+     "description": "手順書に沿ってやったことの記録を読む。既定は「まだ」の行が残っている件だけ。読むだけ。",
+     "inputSchema": {"type": "object", "properties": {"all": {"type": "boolean", "description": "全部済んだ件も含める"}}},
+     "annotations": {"readOnlyHint": True}},
+    {"name": "kaimail_check",
+     "description": "手順書の1行について、やったことを記録する（done=済み / na=対象外 / todo=まだ）。実際にやって、「確かめること」を見て確かめてから付ける。"
+                    "note には、何を見て確かめたかを書く。メールの件は playbook と uid、メールが無い指示の件は playbook と title で始め、"
+                    "返ってきた記録の番号（record）を2行目から使う。step を省くと、記録を作る（または今の状態を読む）だけ。"
+                    "止まるところ（★）の行は、利用者の確認を得てから済みにする。",
+     "inputSchema": {"type": "object", "properties": {
+         "playbook": {"type": "string", "description": "手順書の id"},
+         "record": {"type": "string", "description": "記録の番号（2行目から）"},
+         "uid": {"type": "string", "description": "きっかけのメールの uid"}, "folder": FOLDER,
+         "title": {"type": "string", "description": "メールが無い指示のとき、何の件か"},
+         "step": {"type": "integer", "description": "手順の番号"},
+         "state": {"type": "string", "enum": list(P.STATES), "description": "done=済み / na=対象外 / todo=まだ（既定 done）"},
+         "note": {"type": "string", "description": "何を見て確かめたか（対象外なら理由）"}}}},
+]
+TOOLS = [TOOLS[0], MAIL_TOOLS[0]] + PLAYBOOK_TOOLS[:2] if READONLY else TOOLS + MAIL_TOOLS + PLAYBOOK_TOOLS
+
+
+def playbook_call(name, args):
+    if name == "kaimail_playbook":
+        pbs = P.playbooks()
+        if not args.get("id"):
+            return P.list_text(pbs)
+        if args["id"] not in pbs:
+            raise ValueError(f"手順書がありません: {args['id']}")
+        return P.playbook_text(pbs[args["id"]])
+    if name == "kaimail_records":
+        rs = P.records(open_only=not args.get("all"))
+        return "\n".join(P.record_text(r) for r in rs) or "記録はありません"
+    return P.record_text(P.check(args.get("playbook"), args.get("step"), args.get("state") or "done", args.get("note") or "",
+                                 args.get("uid"), args.get("folder"), args.get("title"), args.get("record")))
 
 
 def _attach_paths(names):
@@ -144,6 +187,8 @@ def call(name, args):
         raise ValueError(f"この窓口に {name} はありません")
     if name in {t["name"] for t in MAIL_TOOLS}:
         return mail_call(name, args)
+    if name in {t["name"] for t in PLAYBOOK_TOOLS}:
+        return playbook_call(name, args)
     cfg = B.load_cfg(os.environ.get("KAIMAIL_CONFIG"))
     M, user = B.connect_or_raise()
     try:
@@ -194,7 +239,9 @@ def main():
                         "instructions": "メールのボード（要対応・相手待ち・完了と、急ぎ・急がない）を読む・変える窓口です。"
                                         "まず kaimail_board で今の状態を読んでください。列や優先度は、利用者に頼まれたときだけ変え、推し量りで変えないでください。"
                                         "メールは kaimail_read で読めます。返信や新しいメールは、必ず下書きの全文を利用者に見せ、"
-                                        "送ってよいと言われてから send=true で送ってください。送ったら、そのやりとりを相手待ち（wait）にしてください。"})
+                                        "送ってよいと言われてから send=true で送ってください。送ったら、そのやりとりを相手待ち（wait）にしてください。"
+                                        "手順書（kaimail_playbook）がある受信箱では、メールや短い指示を受けたら先に手順書を引き、"
+                                        "やったことを kaimail_check で1行ずつ記録してください。"})
         elif method == "ping":
             reply(mid, {})
         elif method == "tools/list":
