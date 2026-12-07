@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>メールの対応漏れを防ぐ｜Kurage AI Mail（デモ）</title>
-<meta name="description" content="受信箱のメールを、要対応・相手待ち・完了の看板で管理できる Roundcube のプラグインのデモです。急ぎ・急がないの優先度、督促の目安、完了したメールの振り分け、AIへの指示での更新を、架空の会社の受信箱で試せます。">
+<title>メールの対応漏れを防ぐ・AIへの指示は手順書で｜Kurage AI Mail（デモ）</title>
+<meta name="description" content="受信箱のメールを、要対応・相手待ち・完了の看板で管理できる Roundcube のプラグインのデモです。急ぎ・急がないの優先度、督促の目安、完了したメールの振り分け、AIへの指示での更新に加えて、AIがやること・確かめること・止まるところを決めておく手順書を、架空の会社の受信箱で試せます。">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://proto.exbridge.jp/kaimail/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kurage デモ一覧（株式会社エクスブリッジ）">
-<meta property="og:title" content="メールの対応漏れを防ぐ｜Kurage AI Mail（デモ）">
-<meta property="og:description" content="受信箱のメールを、要対応・相手待ち・完了の看板で管理。急ぎ・急がないの優先度と督促の目安、AIへの指示での更新を、架空の会社の受信箱で試せます。">
+<meta property="og:title" content="メールの対応漏れを防ぐ・AIへの指示は手順書で｜Kurage AI Mail（デモ）">
+<meta property="og:description" content="受信箱のメールを、要対応・相手待ち・完了の看板で管理。急ぎ・急がないの優先度と督促の目安、AIへの指示での更新、AIの仕事をそろえる手順書を、架空の会社の受信箱で試せます。">
 <meta property="og:url" content="https://proto.exbridge.jp/kaimail/">
 <meta property="og:image" content="https://proto.exbridge.jp/kaimail/og.png">
 <meta property="og:locale" content="ja_JP">
@@ -18,7 +18,7 @@
 <link rel="icon" href="https://kurage.exbridge.jp/images/kurage_mascot_simple_v2.png">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"SoftwareApplication","name":"Kurage AI Mail","applicationCategory":"BusinessApplication","operatingSystem":"Roundcube（PHP が動くサーバー）","url":"https://proto.exbridge.jp/kaimail/","image":"https://proto.exbridge.jp/kaimail/og.png","inLanguage":"ja","description":"受信箱のメールを、要対応・相手待ち・完了の看板で管理できる Roundcube のプラグイン。急ぎ・通常・急がないの優先度、督促の目安、完了したメールの振り分け、AIへの指示での更新ができる。","publisher":{"@type":"Organization","name":"株式会社エクスブリッジ","url":"https://exbridge.jp/","logo":"https://exbridge.jp/images/logo-mark-128.png"}},
+{"@type":"SoftwareApplication","name":"Kurage AI Mail","applicationCategory":"BusinessApplication","operatingSystem":"Roundcube（PHP が動くサーバー）","url":"https://proto.exbridge.jp/kaimail/","image":"https://proto.exbridge.jp/kaimail/og.png","inLanguage":"ja","description":"受信箱のメールを、要対応・相手待ち・完了の看板で管理できる Roundcube のプラグイン。急ぎ・通常・急がないの優先度、督促の目安、完了したメールの振り分け、AIへの指示での更新ができる。AIがやること・確かめること・止まるところを手順書に書いておける。","publisher":{"@type":"Organization","name":"株式会社エクスブリッジ","url":"https://exbridge.jp/","logo":"https://exbridge.jp/images/logo-mark-128.png"}},
 {"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"デモ一覧","item":"https://proto.exbridge.jp/"},{"@type":"ListItem","position":2,"name":"Kurage AI Mail","item":"https://proto.exbridge.jp/kaimail/"}]},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"いま使っているメールサーバーのままで使えますか？","acceptedAnswer":{"@type":"Answer","text":"使えます。Roundcube のプラグインで、状態はメールに付ける IMAP のキーワードとして保存します。データベースを足す必要はありません。カスタムキーワードを保存できる IMAP サーバー（Dovecot や多くのレンタルサーバーのメール）なら動きます。"}},
@@ -189,8 +189,8 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
   <p>返事をしなければいけないメール、相手の返事を待っているメール、もう済んだメール。Kurage AI Mail は、受信箱のやりとりを1枚ずつのカードにして「要対応・相手待ち・完了」の列に並べる、ウェブメール Roundcube のプラグインです。急ぎかどうかと、督促する頃合いもカードに出ます。AI に頼めば、返信したその場で列を変えてくれます。</p>
 </section>
 <div class="share">
-  <button type="button" id="copy" data-copy="【Kurage AI Mail】受信箱のメールを「要対応・相手待ち・完了」の看板で管理する、Roundcube のプラグインです。急ぎ・急がないの優先度と督促の目安が出て、AI に頼めば列も変えてくれます。デモで試せます。 https://proto.exbridge.jp/kaimail/#ref=copy">紹介文とURLをコピー</button>
-  <a id="xshare" target="_blank" rel="noopener" href="https://x.com/intent/post?text=%E3%80%90Kurage%20AI%20Mail%E3%80%91%E5%8F%97%E4%BF%A1%E7%AE%B1%E3%81%AE%E3%83%A1%E3%83%BC%E3%83%AB%E3%82%92%E3%80%8C%E8%A6%81%E5%AF%BE%E5%BF%9C%E3%83%BB%E7%9B%B8%E6%89%8B%E5%BE%85%E3%81%A1%E3%83%BB%E5%AE%8C%E4%BA%86%E3%80%8D%E3%81%AE%E7%9C%8B%E6%9D%BF%E3%81%A7%E7%AE%A1%E7%90%86%E3%81%99%E3%82%8B%20Roundcube%20%E3%81%AE%E3%83%97%E3%83%A9%E3%82%B0%E3%82%A4%E3%83%B3%E3%80%82%E6%80%A5%E3%81%8E%E3%83%BB%E6%80%A5%E3%81%8C%E3%81%AA%E3%81%84%E3%81%A8%E7%9D%A3%E4%BF%83%E3%81%AE%E7%9B%AE%E5%AE%89%E3%81%8C%E5%87%BA%E3%81%A6%E3%80%81AI%20%E3%81%AB%E9%A0%BC%E3%82%81%E3%81%B0%E5%88%97%E3%82%82%E5%A4%89%E3%81%88%E3%81%A6%E3%81%8F%E3%82%8C%E3%81%BE%E3%81%99%E3%80%82&amp;url=https%3A%2F%2Fproto.exbridge.jp%2Fkaimail%2F%23ref%3Dx-share">Xで共有</a>
+  <button type="button" id="copy" data-copy="【Kurage AI Mail】受信箱のメールを「要対応・相手待ち・完了」の看板で管理する、Roundcube のプラグインです。急ぎ・急がないの優先度と督促の目安が出て、AI に頼めば列も変えてくれます。AI がやること・確かめること・止まるところは、手順書に書いておけます。デモで試せます。 https://proto.exbridge.jp/kaimail/#ref=copy">紹介文とURLをコピー</button>
+  <a id="xshare" target="_blank" rel="noopener" href="https://x.com/intent/post?text=%E3%80%90Kurage%20AI%20Mail%E3%80%91%E5%8F%97%E4%BF%A1%E7%AE%B1%E3%81%AE%E3%83%A1%E3%83%BC%E3%83%AB%E3%82%92%E3%80%8C%E8%A6%81%E5%AF%BE%E5%BF%9C%E3%83%BB%E7%9B%B8%E6%89%8B%E5%BE%85%E3%81%A1%E3%83%BB%E5%AE%8C%E4%BA%86%E3%80%8D%E3%81%AE%E7%9C%8B%E6%9D%BF%E3%81%A7%E7%AE%A1%E7%90%86%E3%81%99%E3%82%8B%E3%80%81Roundcube%20%E3%81%AE%E3%83%97%E3%83%A9%E3%82%B0%E3%82%A4%E3%83%B3%E3%81%A7%E3%81%99%E3%80%82%E6%80%A5%E3%81%8E%E3%83%BB%E6%80%A5%E3%81%8C%E3%81%AA%E3%81%84%E3%81%AE%E5%84%AA%E5%85%88%E5%BA%A6%E3%81%A8%E7%9D%A3%E4%BF%83%E3%81%AE%E7%9B%AE%E5%AE%89%E3%81%8C%E5%87%BA%E3%81%A6%E3%80%81AI%20%E3%81%AB%E9%A0%BC%E3%82%81%E3%81%B0%E5%88%97%E3%82%82%E5%A4%89%E3%81%88%E3%81%A6%E3%81%8F%E3%82%8C%E3%81%BE%E3%81%99%E3%80%82AI%20%E3%81%8C%E3%82%84%E3%82%8B%E3%81%93%E3%81%A8%E3%83%BB%E7%A2%BA%E3%81%8B%E3%82%81%E3%82%8B%E3%81%93%E3%81%A8%E3%83%BB%E6%AD%A2%E3%81%BE%E3%82%8B%E3%81%A8%E3%81%93%E3%82%8D%E3%81%AF%E3%80%81%E6%89%8B%E9%A0%86%E6%9B%B8%E3%81%AB%E6%9B%B8%E3%81%84%E3%81%A6%E3%81%8A%E3%81%91%E3%81%BE%E3%81%99%E3%80%82&amp;url=https%3A%2F%2Fproto.exbridge.jp%2Fkaimail%2F%23ref%3Dx-share">Xで共有</a>
 </div>
 
 <div class="steps">
