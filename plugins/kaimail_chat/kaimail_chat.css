@@ -1,0 +1,8 @@
+.kaimail-chat-link{display:block;margin:0 10px 8px;padding:8px 10px;border:1px solid #0f8a86;border-radius:6px;background:#fff;color:#0f8a86 !important;font-weight:700;text-align:center;text-decoration:none !important}
+.kaimail-chat-link:hover{background:#e9f7f6}
+.kaimail-mobile-nav{display:none;gap:8px;padding:8px 10px;background:#f4f6f9;border-bottom:1px solid #dde3ea}
+html.layout-phone .kaimail-mobile-nav,html.layout-small .kaimail-mobile-nav{display:flex}
+.kaimail-mobile-link{flex:1 1 0;min-width:0;padding:9px 8px;border:1px solid #1f6feb;border-radius:6px;background:#fff;color:#1f6feb!important;font-weight:700;text-align:center;text-decoration:none!important}
+.kaimail-mobile-link.kaimail-mobile-chat{border-color:#0f8a86;color:#0f8a86!important}
+.kaimail-chat-ask{display:inline-block;margin:8px 12px 0;padding:7px 14px;border-radius:8px;background:#0f8a86;color:#fff!important;font-weight:700;text-decoration:none!important}
+.kaimail-message-url .kaimail-chat-ask{margin:0}

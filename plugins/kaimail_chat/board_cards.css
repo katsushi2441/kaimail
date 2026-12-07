@@ -1,0 +1,4 @@
+.kc-card-ask{display:inline-block;border:1px solid #0f8a86;border-radius:6px;padding:3px 8px;font-size:12px;color:#0f8a86;font-weight:700;text-decoration:none;background:#fff}
+.kc-card-ask:hover{background:#e9f7f6}
+.kb-chat{color:#0f8a86;text-decoration:none;font-weight:700}
+@media (max-width:600px){.kc-card-ask{padding:7px 10px;font-size:13px}.kb-chat{padding:6px 2px}}

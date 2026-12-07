@@ -1,0 +1,14 @@
+<?php
+// Kurage AI Mail — AI に頼む（kaimail_chat）の設定。
+// このファイルを config.inc.php に写すか、Roundcube の設定フォルダに kaimail_chat.inc.php として置きます。
+
+// 中継（cli/kaimail_relay.py）を外から開ける住所。https で、最後の / は付けません。
+// ブラウザがここへ直接つなぐので、スマホからも届く住所にします（例: nginx で TLS を付けて中継の 127.0.0.1:18323 へ渡す）。
+$config['kaimail_chat_relay_url'] = 'https://relay.example.co.jp';
+
+// 中継と共有する合言葉（24字以上のランダムな文字列）。中継の環境変数 KAIMAIL_CHAT_SECRET と同じ値にします。
+// 例: php -r 'echo bin2hex(random_bytes(32));'
+$config['kaimail_chat_secret'] = '';
+
+// 通行証の期限（分）。切れる前に画面が取り直します。Roundcube からログアウトすると、取り直せなくなります。
+$config['kaimail_chat_token_minutes'] = 60;

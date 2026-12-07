@@ -306,6 +306,7 @@ class kaimail_playbook extends rcube_plugin
             . '<link rel="stylesheet" href="plugins/kaimail_playbook/page.css?v=1"></head><body>'
             . '<header class="kp-head"><a class="kp-back" href="./?_task=mail&amp;_mbox=INBOX">← 受信箱</a>'
             . ($hasBoard ? '<a class="kp-back" href="./?_task=mail&amp;_action=plugin.kaimail">ボード</a>' : '')
+            . (in_array('kaimail_chat', (array) $rcmail->config->get('plugins'), true) ? '<a class="kp-back" href="./?_task=mail&amp;_action=plugin.kaimail_chat">AI に頼む</a>' : '')
             . '<h1><a href="' . $self . '">手順書</a></h1><span class="kp-sub">AI への指示・決まり・確認事項</span>'
             . '<a class="kp-new" href="' . $self . '&amp;_mode=new">＋ 手順書を足す</a></header><main class="kp-main">';
         if ($error) {

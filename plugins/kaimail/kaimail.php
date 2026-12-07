@@ -137,17 +137,21 @@ class kaimail extends rcube_plugin
         $now = time();
         // 手順書のプラグイン（kaimail_playbook）が入っていれば、カードに「やったこと」の記録を出す
         $playbook = in_array('kaimail_playbook', (array) rcmail::get_instance()->config->get('plugins'), true);
+        // 「AI に頼む」のプラグイン（kaimail_chat）が入っていれば、見出しとカードに入口を出す
+        $chat = in_array('kaimail_chat', (array) rcmail::get_instance()->config->get('plugins'), true);
         $out = '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<meta name="robots" content="noindex,nofollow">'
             . '<title>ボード - Kurage AI Mail</title>'
             . '<link rel="stylesheet" href="plugins/kaimail/board_page.css?v=4">'
             . ($playbook ? '<link rel="stylesheet" href="plugins/kaimail_playbook/board_cards.css?v=1">' : '')
+            . ($chat ? '<link rel="stylesheet" href="plugins/kaimail_chat/board_cards.css?v=1">' : '')
             . '</head><body>'
             . '<header class="kb-head"><a class="kb-back" href="./?_task=mail&amp;_mbox=INBOX">← 受信箱</a>'
             . '<h1><a href="./?_task=mail&amp;_action=plugin.kaimail">ボード</a></h1>'
             . '<span class="kb-sub">受信箱のやりとり ' . array_sum(array_map('count', $cols)) . ' 件</span>'
             . ($playbook ? '<a class="kb-playbook" href="./?_task=mail&amp;_action=plugin.kaimail_playbook">手順書</a>' : '')
+            . ($chat ? '<a class="kb-chat" href="./?_task=mail&amp;_action=plugin.kaimail_chat">AI に頼む</a>' : '')
             . '<a class="kb-reload" href="./?_task=mail&amp;_action=plugin.kaimail">更新</a></header>';
         if ($error) {
             $out .= '<p class="kb-error">受信箱を読めませんでした: ' . $h($error) . '</p>';
@@ -181,6 +185,7 @@ class kaimail extends rcube_plugin
             . '<script>window.KB_TOKEN=' . json_encode($token) . ';</script>'
             . '<script src="plugins/kaimail/board_page.js?v=2"></script>'
             . ($playbook ? '<script src="plugins/kaimail_playbook/board_cards.js?v=1"></script>' : '')
+            . ($chat ? '<script src="plugins/kaimail_chat/board_cards.js?v=1"></script>' : '')
             . '</body></html>';
         return $out;
     }

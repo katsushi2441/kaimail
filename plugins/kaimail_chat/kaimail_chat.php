@@ -1,0 +1,127 @@
+<?php
+
+/**
+ * Kurage AI Mail — AI に頼む（kaimail_chat）
+ *
+ * メールを見ているのと同じ画面から、AI（Claude Code）に仕事を頼み、返事・道具の呼び出し・確認の問いを同じ画面で受ける。
+ * スマホでも使える。メールを開いた画面やボードのカードから開くと、そのメールの URL が付いた状態で頼める。
+ *
+ * AI は、このサーバーでは動かない。Claude Code が入っているマシンで中継（cli/kaimail_relay.py）を動かし、
+ * 画面（ブラウザ）は中継へ直接つなぐ。このプラグインは、ログイン中の人に短い期限の通行証を出す（中継と共有する合言葉で署名）。
+ * 合言葉そのものは画面に出さない。
+ *
+ * やりとりは1件ごとに URL が付き（…&_action=plugin.kaimail_chat&_id=<番号>）、メールサーバーの専用フォルダ（既定 kaimail-chat）にも
+ * 1件1通で残る。別の AI のセッションは、その URL を道具（cli/kaimail_chat.py・MCP の kaimail_chat）に渡して読める。
+ *
+ * プラグイン kaimail（ボード）・kaimail_playbook（手順書）が入っていれば、行き来のリンクが出る。単独でも動く。
+ */
+class kaimail_chat extends rcube_plugin
+{
+    public $task = 'mail';
+
+    #[\Override]
+    public function init()
+    {
+        $this->load_config();
+        $rcmail = rcmail::get_instance();
+        $this->register_action('plugin.kaimail_chat', [$this, 'page']);
+        $this->register_action('plugin.kaimail_chat_token', [$this, 'token_action']);
+        if ($rcmail->task === 'mail' && in_array((string) $rcmail->action, ['', 'show', 'preview'], true)) {
+            $this->include_script('kaimail_chat.js');
+            $this->include_stylesheet('kaimail_chat.css');
+        }
+    }
+
+    private function relay(): string
+    {
+        return rtrim((string) rcmail::get_instance()->config->get('kaimail_chat_relay_url', ''), '/');
+    }
+
+    private function secret(): string
+    {
+        return (string) rcmail::get_instance()->config->get('kaimail_chat_secret', '');
+    }
+
+    /** 通行証: base64url(JSON {"u": ログイン名, "e": 期限}) . "." . HMAC-SHA256 の16進。中継（kaimail_relay.py）が同じ合言葉で確かめる */
+    private function token(): array
+    {
+        $rcmail = rcmail::get_instance();
+        $minutes = max(5, (int) $rcmail->config->get('kaimail_chat_token_minutes', 60));
+        $exp = time() + $minutes * 60;
+        $body = rtrim(strtr(base64_encode(json_encode(['u' => (string) $rcmail->get_user_name(), 'e' => $exp])), '+/', '-_'), '=');
+        return ['token' => $body . '.' . hash_hmac('sha256', $body, $this->secret()), 'exp' => $exp];
+    }
+
+    public function token_action()
+    {
+        header('Content-Type: application/json; charset=UTF-8');
+        header('Cache-Control: no-store');
+        if ($this->relay() === '' || strlen($this->secret()) < 24) {
+            echo json_encode(['ok' => false, 'error' => '中継の設定がありません']);
+            exit;
+        }
+        echo json_encode(['ok' => true] + $this->token());
+        exit;
+    }
+
+    public function page()
+    {
+        $rcmail = rcmail::get_instance();
+        $h = static fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+        $plugins = (array) $rcmail->config->get('plugins');
+        $ready = $this->relay() !== '' && strlen($this->secret()) >= 24;
+        $id = (string) rcube_utils::get_input_value('_id', rcube_utils::INPUT_GET);
+        $uid = (string) rcube_utils::get_input_value('_uid', rcube_utils::INPUT_GET);
+        $mbox = (string) rcube_utils::get_input_value('_mbox', rcube_utils::INPUT_GET);
+        // メールの画面・ボードのカードから開いたとき: そのメールの件名を出し、URL を付けて頼めるようにする
+        $mail = null;
+        if ($id === '' && preg_match('/^\d+$/', $uid)) {
+            $mbox = $mbox !== '' ? $mbox : 'INBOX';
+            $subject = '';
+            try {
+                $hd = $rcmail->get_storage()->get_message_headers($uid, $mbox);
+                $subject = $hd ? rcube_mime::decode_header((string) $hd->subject, $hd->charset ?? null) : '';
+            } catch (Throwable $e) {
+                $subject = '';
+            }
+            $mail = ['uid' => $uid, 'mbox' => $mbox, 'subject' => $subject];
+        }
+        $cfg = [
+            'ready' => $ready,
+            'relay' => $this->relay(),
+            'user' => (string) $rcmail->get_user_name(),
+            'id' => preg_match('/^[0-9a-f]{6,32}$/', $id) ? $id : '',
+            'mail' => $mail,
+        ] + ($ready ? $this->token() : ['token' => '', 'exp' => 0]);
+        header('Content-Type: text/html; charset=UTF-8');
+        header('X-Robots-Tag: noindex, nofollow');
+        header('Cache-Control: no-store');
+        $self = './?_task=mail&amp;_action=plugin.kaimail_chat';
+        echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
+            . '<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">'
+            . '<meta name="robots" content="noindex,nofollow"><title>AI に頼む - Kurage AI Mail</title>'
+            . '<link rel="stylesheet" href="plugins/kaimail_chat/page.css?v=2"></head><body>'
+            . '<header class="kc-head"><a class="kc-back" href="./?_task=mail&amp;_mbox=INBOX">← 受信箱</a>'
+            . (in_array('kaimail', $plugins, true) ? '<a class="kc-back" href="./?_task=mail&amp;_action=plugin.kaimail">ボード</a>' : '')
+            . (in_array('kaimail_playbook', $plugins, true) ? '<a class="kc-back" href="./?_task=mail&amp;_action=plugin.kaimail_playbook">手順書</a>' : '')
+            . '<h1><a href="' . $self . '">AI に頼む</a></h1>'
+            . '<button type="button" class="kc-list-btn" id="kc-list-btn">一覧</button>'
+            . '<a class="kc-new" href="' . $self . '">＋ 新しく頼む</a></header>'
+            . '<div class="kc-wrap">'
+            . '<aside class="kc-list" id="kc-list"><h2>これまでのやりとり</h2><div id="kc-threads"><p class="kc-empty">読み込んでいます…</p></div></aside>'
+            . '<main class="kc-chat">'
+            . '<div class="kc-title" id="kc-title" hidden><span id="kc-title-text"></span><button type="button" id="kc-copy" class="kc-copy">このやりとりの URL をコピー</button></div>'
+            . '<div class="kc-log" id="kc-log" aria-live="polite">'
+            . ($ready ? '' : '<p class="kc-error">中継の設定がまだありません。プラグインの設定（kaimail_chat_relay_url と kaimail_chat_secret）を入れてください。</p>')
+            . '</div>'
+            . '<form class="kc-input" id="kc-form" autocomplete="off">'
+            . '<div class="kc-mail" id="kc-mail" hidden></div>'
+            . '<div class="kc-row"><textarea id="kc-text" rows="1" placeholder="AI に頼むことを書く" aria-label="AI に頼むこと"' . ($ready ? '' : ' disabled') . '></textarea>'
+            . '<button type="submit" id="kc-send" class="kc-send"' . ($ready ? '' : ' disabled') . '>送る</button></div>'
+            . '<label class="kc-opt"><input type="checkbox" id="kc-enter" checked> Enter で送る（改行は Shift+Enter）</label>'
+            . '</form></main></div>'
+            . '<script id="kc-cfg" type="application/json">' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
+            . '<script src="plugins/kaimail_chat/page.js?v=2"></script></body></html>';
+        exit;
+    }
+}

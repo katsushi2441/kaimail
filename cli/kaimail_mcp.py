@@ -9,7 +9,7 @@ Claude などの MCP に対応した AI から、ボードを読む・列と優�
 接続は環境変数 KAIMAIL_IMAP_HOST / KAIMAIL_IMAP_USER / KAIMAIL_IMAP_PASS（KAIMAIL_IMAP_PORT 既定 993）。
 KEY=値 のファイルにまとめて KAIMAIL_ENV_FILE でそのパスを渡してもよい（見本は cli/kaimail.env.example）。
 振り分けの決まりは環境変数 KAIMAIL_CONFIG に JSON のパス（見本は cli/kaimail.example.json）。
-読むだけにしたいときは KAIMAIL_MCP_READONLY=1（kaimail_board・kaimail_read・kaimail_playbook・kaimail_records だけを出す）。
+読むだけにしたいときは KAIMAIL_MCP_READONLY=1（kaimail_board・kaimail_read・kaimail_playbook・kaimail_records・kaimail_chat だけを出す）。
 手順書（kaimail_playbook.py・プラグイン kaimail_playbook と同じデータ）は、読む・やったことを記録する、まで。書き換えの道具は出さない。
 
 メールを送るには KAIMAIL_MCP_SEND=1 と KAIMAIL_SMTP_HOST が要る（無ければ、下書きを作るところまで）。
@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kaimail_board as B  # noqa: E402
 import kaimail_mail as K  # noqa: E402
 import kaimail_playbook as P  # noqa: E402
+import kaimail_chat as C  # noqa: E402
 
 K.load_env_file()
 VERSION = "1.2.0"
@@ -118,7 +119,15 @@ PLAYBOOK_TOOLS = [
          "state": {"type": "string", "enum": list(P.STATES), "description": "done=済み / na=対象外 / todo=まだ（既定 done）"},
          "note": {"type": "string", "description": "何を見て確かめたか（対象外なら理由）"}}}},
 ]
-TOOLS = [TOOLS[0], MAIL_TOOLS[0]] + PLAYBOOK_TOOLS[:2] if READONLY else TOOLS + MAIL_TOOLS + PLAYBOOK_TOOLS
+CHAT_TOOLS = [
+    {"name": "kaimail_chat",
+     "description": "「AI に頼む」の画面（プラグイン kaimail_chat）でのやりとりの記録を読む。利用者がその画面の URL（…plugin.kaimail_chat&_id=…）を貼ったら、"
+                    "ref にその URL か番号を渡して、やりとりの全文（利用者の指示・AI の返事・使った道具）を読み、続きを引き取る。"
+                    "ref を省くと一覧（番号・最後の時刻・題）が返る。読むだけで何も変えない。",
+     "inputSchema": {"type": "object", "properties": {"ref": {"type": "string", "description": "やりとりの URL か番号（省略で一覧）"}}},
+     "annotations": {"readOnlyHint": True}},
+]
+TOOLS = [TOOLS[0], MAIL_TOOLS[0]] + PLAYBOOK_TOOLS[:2] + CHAT_TOOLS if READONLY else TOOLS + MAIL_TOOLS + PLAYBOOK_TOOLS + CHAT_TOOLS
 
 
 def playbook_call(name, args):
@@ -187,6 +196,8 @@ def call(name, args):
         raise ValueError(f"この窓口に {name} はありません")
     if name in {t["name"] for t in MAIL_TOOLS}:
         return mail_call(name, args)
+    if name == "kaimail_chat":
+        return C.thread_text(C.get_thread(args["ref"])) if args.get("ref") else C.list_text(C.threads())
     if name in {t["name"] for t in PLAYBOOK_TOOLS}:
         return playbook_call(name, args)
     cfg = B.load_cfg(os.environ.get("KAIMAIL_CONFIG"))

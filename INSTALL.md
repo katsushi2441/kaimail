@@ -153,7 +153,78 @@ MCP には、次の3つの道具が足されます（`kaimail_mcp.py` に入っ�
 AI は、どの手順書に当たるかを一覧から選び、人に「この手順書で進めます」と示してから進めます。当たるものが無いとき・2つに当たるときは、選ばずに聞きます。
 手順書そのものを書き換える道具は、MCP には出していません。書き換えられるのは、画面（人）とコマンドの `import` だけです。
 
-## 5. 確かめる
+## 5. AI に頼む（任意）
+
+メールを見ているのと同じ画面から、AI（Claude Code）に仕事を頼む画面です。部品は2つです。
+
+- **プラグイン `kaimail_chat`**（Roundcube のサーバーに置く）: 画面と、ログイン中の人への通行証。
+- **中継 `cli/kaimail_relay.py`**（Claude Code が入っているマシンで動かす）: 画面から指示を受けて Claude Code を動かし、返事を画面へ返す。
+
+ブラウザは中継へ直接つなぎます。Roundcube のサーバーから中継へは、つなぎません。
+
+### 中継を動かす
+
+Claude Code（`claude` コマンド）にログイン済みのマシンで、Python 3.10 以上を使います。
+
+```bash
+pip install claude-agent-sdk aiohttp
+php -r 'echo bin2hex(random_bytes(32));'     # 合言葉を作る（プラグインの設定と同じ値を使う）
+```
+
+接続の設定のファイル（`kaimail.env`）に足します。
+
+```
+KAIMAIL_CHAT_SECRET=<上で作った合言葉>
+KAIMAIL_CHAT_ORIGIN=https://mail.example.co.jp      # Roundcube の住所（パスは付けない）
+KAIMAIL_CHAT_CWD=/home/you/work                      # Claude Code を動かすフォルダ
+# KAIMAIL_CHAT_PORT=18323                            # 待ち受けの番号（127.0.0.1）
+# KAIMAIL_CHAT_USERS=you@example.co.jp               # 使ってよいログイン名（省くと KAIMAIL_IMAP_USER だけ）
+```
+
+```bash
+export KAIMAIL_ENV_FILE=~/kaimail.env
+python3 cli/kaimail_relay.py
+```
+
+中継は 127.0.0.1 で待ちます。スマホからも届くように、nginx などで TLS を付けて外へ出します。
+
+```nginx
+location /kaimail-chat/ {
+    proxy_pass http://127.0.0.1:18323/;
+    proxy_http_version 1.1;
+    proxy_read_timeout 60s;
+    proxy_buffering off;
+}
+```
+
+中継は、このマシンの Claude Code の設定（許可・MCP・skills）をそのまま使います。許可していない道具は、使う前に画面で聞きます。
+中継を通れるのは、Roundcube にログイン中で、`KAIMAIL_CHAT_USERS` に入っている人だけです（プラグインが、合言葉で署名した短い期限の通行証を出します）。
+中継は AI にこのマシンの操作をさせる入口なので、合言葉は長いランダムな文字列にし、設定のファイルは持ち主だけが読める権限にしてください。
+
+### プラグインを置く
+
+`plugins/kaimail_chat` を Roundcube の `plugins/` に置き、`config.inc.php.dist` を `config.inc.php` に写して2つを書きます。
+
+```php
+$config['kaimail_chat_relay_url'] = 'https://relay.example.co.jp/kaimail-chat';   // 中継を外から開ける住所
+$config['kaimail_chat_secret'] = '<中継と同じ合言葉>';
+```
+
+Roundcube の設定の `plugins` に `'kaimail_chat'` を足すと、受信箱・ボード・手順書・メールを開いた画面に「AI に頼む」が出ます。
+
+### やりとりの記録
+
+やりとりは1件ごとに URL が付きます（`…?_task=mail&_action=plugin.kaimail_chat&_id=<番号>`）。
+返事が1つ終わるたびに、メールサーバーの専用フォルダ（既定 `kaimail-chat`・購読しない）にも1件1通で残ります。
+
+```bash
+python3 cli/kaimail_chat.py list
+python3 cli/kaimail_chat.py show <番号か URL>
+```
+
+MCP の道具 `kaimail_chat` でも読めます。パソコンの Claude Code にその URL を貼ると、やりとりを読んで続きを引き取れます。
+
+## 6. 確かめる
 
 ボードを開いて、カードの［急ぎ］［相手待ちへ］などを押し、受信箱を開き直しても同じ状態になっていれば動いています。
 AI の道具は、`kaimail_mail.py new` で自分あての下書きを出し、`--send` だけ（合言葉なし）では送られないこと、合言葉を付けると届くことを確かめます。
