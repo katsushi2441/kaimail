@@ -95,7 +95,7 @@ AI にどこまで任せるかは、窓口の設定で決めます。
 
 | 設定 | AI ができること |
 |---|---|
-| `KAIMAIL_MCP_READONLY=1` | 読むだけ（`kaimail_board` と `kaimail_read`） |
+| `KAIMAIL_MCP_READONLY=1` | 読むだけ（`kaimail_board`・`kaimail_read`・`kaimail_playbook`・`kaimail_records`・`kaimail_chat`） |
 | なにも足さない | 読む・ボードを動かす・移す・下書きを作る（送れない） |
 | `KAIMAIL_MCP_SEND=1` | 送るところまで。それでも、下書きを出したあとに合言葉を付けて呼び直さないと送られない |
 
