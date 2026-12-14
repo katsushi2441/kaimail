@@ -28,6 +28,7 @@ class kaimail_chat extends rcube_plugin
         $rcmail = rcmail::get_instance();
         $this->register_action('plugin.kaimail_chat', [$this, 'page']);
         $this->register_action('plugin.kaimail_chat_token', [$this, 'token_action']);
+        $this->register_action('plugin.kaimail_chat_mail', [$this, 'mail_action']);
         if ($rcmail->task === 'mail' && in_array((string) $rcmail->action, ['', 'show', 'preview'], true)) {
             $this->include_script('kaimail_chat.js');
             $this->include_stylesheet('kaimail_chat.css');
@@ -63,6 +64,51 @@ class kaimail_chat extends rcube_plugin
             exit;
         }
         echo json_encode(['ok' => true] + $this->token());
+        exit;
+    }
+
+    /**
+     * 頼む画面の上に出すメール（件名・差出人・宛先・日付・本文）。GET _uid・_mbox。読むだけで、既読の印も付けない（本文は BODY.PEEK で取る）。
+     * 本文はテキストで返す（HTML だけのメールは文字に直す）。長いものは途中で切る
+     */
+    public function mail_action()
+    {
+        header('Content-Type: application/json; charset=UTF-8');
+        header('Cache-Control: no-store');
+        $uid = (string) rcube_utils::get_input_value('_uid', rcube_utils::INPUT_GET);
+        $mbox = (string) rcube_utils::get_input_value('_mbox', rcube_utils::INPUT_GET);
+        if (!preg_match('/^\d+$/', $uid)) {
+            echo json_encode(['ok' => false, 'error' => 'メールの番号がありません']);
+            exit;
+        }
+        $mbox = $mbox !== '' ? $mbox : 'INBOX';
+        try {
+            $msg = new rcube_message($uid, $mbox);
+        } catch (Throwable $e) {
+            $msg = null;
+        }
+        if (!$msg || empty($msg->headers)) {
+            echo json_encode(['ok' => false, 'error' => 'このメールが見つかりません（別のフォルダへ移した・消したなど）']);
+            exit;
+        }
+        $limit = max(2000, (int) rcmail::get_instance()->config->get('kaimail_chat_mail_chars', 20000));
+        $body = (string) $msg->first_text_part();
+        $body = str_replace(["\r\n", "\r"], "\n", $body);
+        $cut = mb_strlen($body) > $limit;
+        $dec = static fn ($v) => trim(rcube_mime::decode_header((string) $v, $msg->headers->charset ?? null));
+        echo json_encode([
+            'ok' => true,
+            'uid' => $uid,
+            'mbox' => $mbox,
+            'subject' => (string) $msg->subject,
+            'from' => $dec($msg->headers->from ?? ''),
+            'to' => $dec($msg->headers->to ?? ''),
+            'cc' => $dec($msg->headers->cc ?? ''),
+            'date' => (string) ($msg->headers->date ?? ''),
+            'body' => $cut ? mb_substr($body, 0, $limit) : $body,
+            'cut' => $cut,
+            'attachments' => array_values(array_filter(array_map(static fn ($p) => (string) ($p->filename ?? ''), (array) $msg->attachments))),
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -102,7 +148,7 @@ class kaimail_chat extends rcube_plugin
         echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">'
             . '<meta name="robots" content="noindex,nofollow"><title>AI に頼む - Kurage AI Mail</title>'
-            . '<link rel="stylesheet" href="plugins/kaimail_chat/page.css?v=4"></head><body>'
+            . '<link rel="stylesheet" href="plugins/kaimail_chat/page.css?v=5"></head><body>'
             . '<header class="kc-head"><a class="kc-back" href="./?_task=mail&amp;_mbox=INBOX">← 受信箱</a>'
             . (in_array('kaimail', $plugins, true) ? '<a class="kc-back" href="./?_task=mail&amp;_action=plugin.kaimail">ボード</a>' : '')
             . (in_array('kaimail_playbook', $plugins, true) ? '<a class="kc-back" href="./?_task=mail&amp;_action=plugin.kaimail_playbook">手順書</a>' : '')
@@ -113,6 +159,10 @@ class kaimail_chat extends rcube_plugin
             . '<aside class="kc-list" id="kc-list"><h2>これまでのやりとり</h2><div id="kc-threads"><p class="kc-empty">読み込んでいます…</p></div></aside>'
             . '<main class="kc-chat">'
             . '<div class="kc-title" id="kc-title" hidden><span id="kc-title-text"></span><button type="button" id="kc-copy" class="kc-copy">このやりとりの URL をコピー</button></div>'
+            . '<section class="kc-mv" id="kc-mv" hidden><div class="kc-mv-head"><span class="kc-mv-label">メール</span><b id="kc-mv-subj"></b>'
+            . '<a id="kc-mv-open" class="kc-mv-open" href="#">開く</a>'
+            . '<button type="button" id="kc-mv-toggle" class="kc-mv-toggle" aria-expanded="true" aria-controls="kc-mv-main">本文を隠す</button></div>'
+            . '<div id="kc-mv-main"><div class="kc-mv-meta" id="kc-mv-meta"></div><pre class="kc-mv-body" id="kc-mv-body"></pre></div></section>'
             . '<div class="kc-log" id="kc-log" aria-live="polite">'
             . ($ready ? '' : '<p class="kc-error">中継の設定がまだありません。プラグインの設定（kaimail_chat_relay_url と kaimail_chat_secret）を入れてください。</p>')
             . '</div>'
@@ -126,7 +176,7 @@ class kaimail_chat extends rcube_plugin
             . '<label class="kc-opt kc-opt-voice">返事の読み上げ <select id="kc-speak"><option value="off">しない</option><option value="device">端末の声</option></select></label></div>'
             . '</form></main></div>'
             . '<script id="kc-cfg" type="application/json">' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
-            . '<script src="plugins/kaimail_chat/page.js?v=4"></script></body></html>';
+            . '<script src="plugins/kaimail_chat/page.js?v=5"></script></body></html>';
         exit;
     }
 }

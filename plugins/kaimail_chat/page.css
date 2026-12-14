@@ -85,3 +85,15 @@ body.kc-show-list .kc-list{display:block}body.kc-show-list .kc-chat{display:none
 .kc-queued small{display:block;font-size:12px;color:#5b6575}
 .kc-perm-btns button[data-a=always],.kc-perm-btns button[data-a=prefix]{text-align:left;overflow-wrap:anywhere}
 
+/* 画面上部のメール（件名・差出人・本文）。本文は「本文を隠す／本文を表示」で切り替える（選んだほうを覚える） */
+.kc-mv{flex:none;background:#fff;border-bottom:1px solid #dde3ea;padding:8px 14px;min-width:0}
+.kc-mv-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}
+.kc-mv-label{flex:none;font-size:12px;color:#fff;background:#1f6feb;border-radius:4px;padding:1px 6px}
+.kc-mv-head b{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.kc-mv-open{flex:none;font-size:13px;color:#1f6feb}
+.kc-mv-toggle{flex:none;border:1px solid #b9d7f5;background:#eef6ff;color:#1f4f8f;border-radius:6px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer}
+.kc-mv-meta{margin-top:6px;font-size:12px;color:#57606a;overflow-wrap:anywhere}
+.kc-mv-meta div{margin:1px 0}
+.kc-mv-k{display:inline-block;min-width:3.5em;color:#8b949e;margin-right:6px}
+.kc-mv-body{margin:6px 0 0;max-height:32vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:inherit;font-size:13px;line-height:1.6;background:#f8fafc;border:1px solid #e6eaf0;border-radius:6px;padding:8px 10px}
+@media (max-width:720px){.kc-mv{padding:6px 10px}.kc-mv-body{max-height:26vh}}

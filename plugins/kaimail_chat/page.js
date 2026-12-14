@@ -89,6 +89,7 @@
     if (e.kind === 'user') {
       var u = el('div', 'kc-msg kc-user');
       if (e.mail && (e.mail.subject || e.mail.url)) u.appendChild(el('span', 'kc-chip', 'メール: ' + esc(e.mail.subject || e.mail.url)));
+      if (e.mail && e.mail.uid) mailView(e.mail);
       u.appendChild(document.createTextNode(e.text)); put(u);
     } else if (e.kind === 'text') {
       put(el('div', 'kc-msg kc-ai', md(e.text)));
@@ -161,8 +162,49 @@
     if (!mail || cur) { box.hidden = true; return; }
     box.hidden = false;
     box.innerHTML = 'このメールについて頼む: <b>' + esc(mail.subject || ('uid ' + mail.uid)) + '</b><button type="button">外す</button>';
-    box.querySelector('button').onclick = function () { mail = null; showMail(); };
+    box.querySelector('button').onclick = function () { mail = null; showMail(); mailHide(); };
   }
+
+  // ---------------------------------------------------------------- 画面上部のメール（件名・差出人・本文。本文は表示・非表示を切り替えられる）
+  var mvKey = '';
+  function mvOpen() { try { return localStorage.getItem('kaimail-chat-mailbody') !== '0'; } catch (e) { return true; } }
+  function mvApply(open) {
+    $('kc-mv-main').hidden = !open;
+    var b = $('kc-mv-toggle'); b.textContent = open ? '本文を隠す' : '本文を表示'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function mailHide() { $('kc-mv').hidden = true; mvKey = ''; }
+  function mailView(m) {
+    if (!m || !m.uid) return;
+    var mbox = m.mbox || 'INBOX', key = mbox + ':' + m.uid;
+    if (key === mvKey) return;
+    mvKey = key;
+    var q = '&_mbox=' + encodeURIComponent(mbox) + '&_uid=' + encodeURIComponent(m.uid);
+    $('kc-mv').hidden = false;
+    $('kc-mv-subj').textContent = m.subject || ('uid ' + m.uid);
+    $('kc-mv-open').href = './?_task=mail' + q + '&_action=show';
+    $('kc-mv-meta').textContent = '';
+    $('kc-mv-body').textContent = '読み込んでいます…';
+    mvApply(mvOpen());
+    fetch('./?_task=mail&_action=plugin.kaimail_chat_mail' + q, {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (key !== mvKey) return;
+        if (!d.ok) { $('kc-mv-body').textContent = d.error || 'メールを読めませんでした'; return; }
+        $('kc-mv-subj').textContent = d.subject || ('uid ' + d.uid);
+        var meta = $('kc-mv-meta'); meta.innerHTML = '';
+        [['差出人', d.from], ['宛先', d.to], ['Cc', d.cc], ['日付', d.date], ['添付', (d.attachments || []).join('、')]].forEach(function (r) {
+          if (!r[1]) return;
+          var row = el('div'); row.appendChild(el('span', 'kc-mv-k', esc(r[0]))); row.appendChild(document.createTextNode(r[1])); meta.appendChild(row);
+        });
+        $('kc-mv-body').textContent = (d.body || '（本文なし）') + (d.cut ? '\n\n……（長いので途中まで。全文は「開く」から）' : '');
+      })
+      .catch(function () { if (key === mvKey) $('kc-mv-body').textContent = 'メールを読めませんでした'; });
+  }
+  $('kc-mv-toggle').addEventListener('click', function () {
+    var open = $('kc-mv-main').hidden;
+    try { localStorage.setItem('kaimail-chat-mailbody', open ? '1' : '0'); } catch (e) { /* 保存なし */ }
+    mvApply(open);
+  });
 
   // ---------------------------------------------------------------- 一覧
   function when(t) {
@@ -190,6 +232,7 @@
     call('/api/events?id=' + cur + '&after=' + after + '&wait=20&state=' + state).then(function (d) {
       if (g !== gen) return;
       state = d.state;
+      if (after === 0 && d.mail && d.mail.uid) mailView(d.mail);
       if (after === 0) { log.innerHTML = ''; $('kc-title').hidden = false; $('kc-title-text').textContent = d.title || ''; document.title = (d.title || 'AI に頼む') + ' - Kurage AI Mail'; }
       d.events.forEach(function (e) { show(e); after = e.seq; V.onEvent(e); });
       Object.keys(d.answers || {}).forEach(function (pid) { answered(pid, d.answers[pid]); });
@@ -403,6 +446,7 @@
     if (!document.hidden && cur) { gen++; poll(gen); }
   });
 
+  if (!cur && mail) mailView(mail);
   if (!CFG.ready) return;
   V.init();
   open(cur);
