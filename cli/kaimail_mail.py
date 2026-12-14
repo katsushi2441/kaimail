@@ -23,6 +23,7 @@ MCP で AI につなぐときは、同じ中身の kaimail_mcp.py を使う。
 import argparse, email, email.policy, email.utils, hashlib, html, imaplib, os, re, smtplib, sys, time
 from email import encoders
 from email.header import Header
+from email.headerregistry import HeaderRegistry, UnstructuredHeader
 from email.message import EmailMessage
 from email.mime.base import MIMEBase
 from pathlib import Path
@@ -30,7 +31,25 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kaimail_board import mutf7  # noqa: E402
 
-POLICY = email.policy.default.clone(refold_source="none")
+class _MsgIdListHeader(UnstructuredHeader):
+    """In-Reply-To / References。Message-ID は ASCII なので、空白で折り返すだけにする。
+    既定のままだと 78字を超える Message-ID（Outlook など）が =?utf-8?q?…?= に変換され、
+    相手のメールソフトでやりとりがつながらない（2026-12-14 ルボウ様あての返信で発生）"""
+    def fold(self, *, policy):
+        cur, lines = f"{self.name}:", []
+        for w in str(self).split():
+            if len(cur) + 1 + len(w) > 78 and cur != f"{self.name}:":
+                lines.append(cur); cur = " " + w
+            else:
+                cur += " " + w
+        lines.append(cur)
+        return policy.linesep.join(lines) + policy.linesep
+
+
+_REG = HeaderRegistry()
+_REG.map_to_type("in-reply-to", _MsgIdListHeader)
+_REG.map_to_type("references", _MsgIdListHeader)
+POLICY = email.policy.default.clone(refold_source="none", header_factory=_REG)
 TYPES = {".pdf": ("application", "pdf"), ".xls": ("application", "vnd.ms-excel"),
          ".xlsx": ("application", "vnd.openxmlformats-officedocument.spreadsheetml.sheet"), ".csv": ("text", "csv"),
          ".png": ("image", "png"), ".jpg": ("image", "jpeg"), ".jpeg": ("image", "jpeg"), ".txt": ("text", "plain"), ".zip": ("application", "zip")}
@@ -257,7 +276,7 @@ def compose_reply(uid, body, folder=None, to=None, cc=(), subject=None, send_as=
     quote は元の本文を引用するか。指定しなければ、元の差出人に返すときだけ引用する（宛先を変えたときは引用しない）"""
     orig = fetch(uid, folder)
     acc = account(send_as)
-    osubj = str(orig["subject"] or "")
+    osubj = str(orig["subject"] or "").strip()
     cc_all = [] if to else [email.utils.formataddr((n, a)) if n else a for n, a in email.utils.getaddresses([str(orig.get("cc", ""))])
                             if a and a.lower() != acc["user"].lower()]
     for x in cc:
@@ -269,10 +288,14 @@ def compose_reply(uid, body, folder=None, to=None, cc=(), subject=None, send_as=
         if ob is not None:
             text += f"\n\n{orig['date']}, {orig['from']} wrote:\n" + "\n".join("> " + l for l in ob.get_content().rstrip().splitlines()) + "\n"
     msg = _base(acc, subject or (osubj if osubj.lower().startswith("re:") else "Re: " + osubj), [to] if to else [str(orig["from"])], cc_all, text, files)
-    mid = str(orig["message-id"] or "")
-    if mid:
+    # Message-ID が折り返して届く（「Message-ID:  <…>」で改行と空白が前に付く）ことがある。そのまま入れると
+    # In-Reply-To が =?utf-8?q?…?= に変換され、相手のメールソフトでやりとりがつながらない（2026-12-14 ルボウ様あて）
+    mids = re.findall(r"<[^<>\s]+>", str(orig["message-id"] or ""))
+    if mids:
+        mid = mids[0]
+        refs = re.findall(r"<[^<>\s]+>", str(orig.get("references", "")))
         msg["In-Reply-To"] = mid
-        msg["References"] = (str(orig.get("references", "")) + " " + mid).strip()
+        msg["References"] = " ".join([r for r in refs if r != mid] + [mid])
     return msg, acc
 
 
