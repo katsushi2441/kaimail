@@ -13,6 +13,7 @@
 フォルダは受信箱の下を「.」で区切って書く（例: 仕入先.例の商事）。受信箱そのものは INBOX。
 
   python3 kaimail_mail.py read --uid 1203 [--folder 仕入先.例の商事] [--save-dir 添付の保存先]
+  python3 kaimail_mail.py search 例の商事 見積 [--folder 仕入先] [--body] [--limit 30]
   python3 kaimail_mail.py reply --uid 1203 --body 下書き.txt [--to a@example.jp] [--cc b@example.jp] [--subject ...] [--attach 見積書.pdf]
   python3 kaimail_mail.py reply --uid 1203 --body 下書き.txt --send --confirm <合言葉>
   python3 kaimail_mail.py new --to a@example.jp --subject 件名 --body 下書き.txt [--send --confirm <合言葉>]
@@ -114,6 +115,96 @@ def read_text(uid, folder=None, save_dir=None):
             (d / fn).write_bytes(part.get_payload(decode=True) or b"")
             line += f" → {d / fn}"
         out.append(line)
+    return "\n".join(out)
+
+
+def _unmutf7(s):
+    """IMAP の modified UTF-7 のフォルダ名を戻す"""
+    import base64
+    return re.sub(r"&([^-]*)-", lambda m: "&" if not m.group(1) else
+                  base64.b64decode(m.group(1).replace(",", "/") + "=" * (-len(m.group(1)) % 4)).decode("utf-16-be"), s)
+
+
+def _hdr(v):
+    from email.header import decode_header, make_header
+    try:
+        return str(make_header(decode_header(v or "")))
+    except Exception:
+        return v or ""
+
+
+def search(words, folder=None, body=False, limit=30):
+    """受信箱のアカウントの、受信箱とその下のフォルダから、言葉を含むメールを探す（読むだけ・既読も付けない）。
+    ほかのアカウント（送信だけに使う send_as の差出人など）は見ない。送った控えは、受信箱へ写してあればここで見つかる。
+    既定はフォルダ名・件名・差出人・宛先・Cc から探す（見出しを手元で読んで照らす。名前の表示もアドレスも当たる）。
+    body=True で本文も探す（サーバーで探すので遅い）。言葉が複数なら全部を含むもの。大文字・小文字は区別しない。
+    返すのは新しい順に「日付・フォルダ・uid・差出人・宛先・件名」。フォルダはそのまま kaimail_read の folder に渡せる。
+    ゴミ箱・迷惑メールと、kaimail が自分で使うフォルダ（kaimail-*）は、folder で名指ししたときだけ探す。"""
+    words = [str(w).strip() for w in (words or []) if str(w).strip()]
+    if not words:
+        raise ValueError("探す言葉がありません")
+    limit = max(1, min(int(limit or 30), 200))
+    low = [w.casefold() for w in words]
+    M = imap_open(account())
+    try:
+        boxes = []
+        for x in M.list()[1]:
+            line = x.decode()
+            raw = line.rsplit(' "." ', 1)[-1].strip().strip('"')
+            if raw != "INBOX" and not raw.startswith("INBOX."):
+                continue
+            name = "INBOX" if raw == "INBOX" else _unmutf7(raw[len("INBOX."):])
+            if folder and name != folder and not name.startswith(folder + "."):
+                continue
+            # ゴミ箱は10万通を超えて1回1分かかるので、名指ししたときだけ
+            if folder != name and (re.search(r"\\(Trash|Junk)\b", line) or name.split(".")[0].lower() in ("trash", "junk", "spam")
+                                   or name.startswith("kaimail-")):
+                continue
+            boxes.append((raw, name))
+        if not boxes:
+            raise ValueError(f"フォルダがありません: {folder}")
+        hits = []
+        for raw, name in boxes:
+            sel = M.select(f'"{raw}"', readonly=True)
+            if sel[0] != "OK" or sel[1][0] in (b"0", None):
+                continue
+            server = None
+            if body:  # 本文はサーバーで探す（言葉ごと）。見出しとフォルダ名は下で手元で照らす
+                server = []
+                for w in words:
+                    M.literal = w.encode()
+                    typ, d = M.uid("SEARCH", "CHARSET", "UTF-8", "TEXT")
+                    server.append(set((d[0] or b"").split()) if typ == "OK" else set())
+            typ, d = M.uid("FETCH", "1:*", "(UID BODY.PEEK[HEADER.FIELDS (DATE FROM TO CC SUBJECT)])")
+            if typ != "OK":
+                continue
+            for part in d:
+                if not isinstance(part, tuple):
+                    continue
+                m = re.search(rb"UID (\d+)", part[0])
+                if not m:
+                    continue
+                uid = m.group(1)
+                h = email.message_from_bytes(part[1])
+                frm, to, cc, subj = (_hdr(h.get(k)) for k in ("From", "To", "Cc", "Subject"))
+                hay = " ".join((name, frm, to, cc, subj)).casefold()
+                if not all(w in hay or (server and uid in server[i]) for i, w in enumerate(low)):
+                    continue
+                try:
+                    ts = email.utils.parsedate_to_datetime(h.get("Date")).timestamp()
+                    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
+                except Exception:
+                    ts, when = 0, (h.get("Date") or "")
+                hits.append((ts, when, name, uid.decode(), frm, to, subj))
+    finally:
+        M.logout()
+    hits.sort(reverse=True)
+    how = "フォルダ名・件名・差出人・宛先・Cc" + ("・本文" if body else "")
+    if not hits:
+        return f"見つかりませんでした: {' '.join(words)}（{how}で探した）"
+    out = [f"{len(hits)} 通（新しい順・{how}で探した）" + (f"。先頭の {limit} 通だけ出す" if len(hits) > limit else "")]
+    for _, when, name, uid, frm, to, subj in hits[:limit]:
+        out.append(f"{when}  フォルダ={name}  uid={uid}\n  差出人: {frm}\n  宛先: {to}\n  件名: {subj}")
     return "\n".join(out)
 
 
@@ -267,6 +358,9 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("read", help="1通を読む（読むだけ）")
     r.add_argument("--uid", required=True); r.add_argument("--folder"); r.add_argument("--save-dir")
+    s = sub.add_parser("search", help="受信箱とその下のフォルダから探す（読むだけ）")
+    s.add_argument("words", nargs="+"); s.add_argument("--folder"); s.add_argument("--body", action="store_true", help="本文も探す")
+    s.add_argument("--limit", type=int, default=30)
     for name, hlp in (("reply", "返信の下書きを出す（--send で送る）"), ("new", "新しいメールの下書きを出す（--send で送る）")):
         p = sub.add_parser(name, help=hlp)
         if name == "reply":
@@ -285,6 +379,8 @@ def main():
         load_env_file(a.env_file)
         if a.cmd == "read":
             print(read_text(a.uid, a.folder, a.save_dir))
+        elif a.cmd == "search":
+            print(search(a.words, a.folder, a.body, a.limit))
         elif a.cmd == "move":
             print(move(a.uid, a.to, a.src))
         else:

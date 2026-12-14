@@ -7,7 +7,7 @@ description: Kurage AI Mail の受信箱を AI が扱うときの作法。メー
 
 道具は2通りあり、中身は同じです。使えるほうを使います。
 
-- MCP の道具（`kaimail_board` `kaimail_read` `kaimail_reply` `kaimail_new` `kaimail_set` `kaimail_file` `kaimail_move`、手順書は `kaimail_playbook` `kaimail_check` `kaimail_records`）
+- MCP の道具（`kaimail_board` `kaimail_read` `kaimail_search` `kaimail_reply` `kaimail_new` `kaimail_set` `kaimail_file` `kaimail_move`、手順書は `kaimail_playbook` `kaimail_check` `kaimail_records`）
 - コマンド（`python3 <kaimail>/cli/kaimail_mail.py`・`kaimail_board.py`・`kaimail_playbook.py`。接続は `--env-file` か環境変数 `KAIMAIL_ENV_FILE`）
 
 ## 決まり（必ず守る）
@@ -50,6 +50,15 @@ description: Kurage AI Mail の受信箱を AI が扱うときの作法。メー
 - コマンド: `kaimail_mail.py read --uid 1203 [--folder 仕入先.例の商事] [--save-dir <保存先>]`
 
 読むだけで、既読の印も付きません。
+
+### 前のメールを探す
+
+「前に◯◯さんとやったのと同じように」と言われたら、思い出しで書かずに、そのときのメールを探して読みます。振り分けたフォルダには相手の名前が付いているので、会社名で探せばそのフォルダの中身が出ます。
+
+- MCP: `kaimail_search {"words": ["例の商事"]}`（本文まで探すなら `"body": true`・フォルダを絞るなら `"folder": "仕入先"`）
+- コマンド: `kaimail_mail.py search 例の商事 [--folder 仕入先] [--body]`
+
+見るのは受信箱のアカウントの、受信箱とその下のフォルダだけです。送ったメールは、控えを受信箱へ写してあれば見つかります。返信で送ったものは、相手の返信の引用にも全文が残っています。結果のフォルダと uid を、そのまま `kaimail_read` に渡します。
 
 ### 返信する・新しく送る
 

@@ -87,6 +87,7 @@ claude mcp add kaimail \
 | `kaimail_set` | 列か優先度を、指定どおりに付け替える |
 | `kaimail_file` | 完了のやりとりをフォルダへ振り分ける（完了でないものは動かさない） |
 | `kaimail_read` | メール1通を読む（読むだけ・既読も付けない） |
+| `kaimail_search` | 受信箱とその下のフォルダから、フォルダ名・件名・差出人・宛先・Cc（`body` で本文も）で探す。読むだけ |
 | `kaimail_reply` | 返信の下書きを作る・送る |
 | `kaimail_new` | 新しいメールの下書きを作る・送る |
 | `kaimail_move` | 指定のフォルダへ移す |
@@ -95,7 +96,7 @@ AI にどこまで任せるかは、窓口の設定で決めます。
 
 | 設定 | AI ができること |
 |---|---|
-| `KAIMAIL_MCP_READONLY=1` | 読むだけ（`kaimail_board`・`kaimail_read`・`kaimail_playbook`・`kaimail_records`・`kaimail_chat`） |
+| `KAIMAIL_MCP_READONLY=1` | 読むだけ（`kaimail_board`・`kaimail_read`・`kaimail_search`・`kaimail_playbook`・`kaimail_records`・`kaimail_chat`） |
 | なにも足さない | 読む・ボードを動かす・移す・下書きを作る（送れない） |
 | `KAIMAIL_MCP_SEND=1` | 送るところまで。それでも、下書きを出したあとに合言葉を付けて呼び直さないと送られない |
 

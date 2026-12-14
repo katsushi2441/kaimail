@@ -9,7 +9,7 @@ Claude などの MCP に対応した AI から、ボードを読む・列と優�
 接続は環境変数 KAIMAIL_IMAP_HOST / KAIMAIL_IMAP_USER / KAIMAIL_IMAP_PASS（KAIMAIL_IMAP_PORT 既定 993）。
 KEY=値 のファイルにまとめて KAIMAIL_ENV_FILE でそのパスを渡してもよい（見本は cli/kaimail.env.example）。
 振り分けの決まりは環境変数 KAIMAIL_CONFIG に JSON のパス（見本は cli/kaimail.example.json）。
-読むだけにしたいときは KAIMAIL_MCP_READONLY=1（kaimail_board・kaimail_read・kaimail_playbook・kaimail_records・kaimail_chat だけを出す）。
+読むだけにしたいときは KAIMAIL_MCP_READONLY=1（kaimail_board・kaimail_read・kaimail_search・kaimail_playbook・kaimail_records・kaimail_chat だけを出す）。
 手順書（kaimail_playbook.py・プラグイン kaimail_playbook と同じデータ）は、読む・やったことを記録する、まで。書き換えの道具は出さない。
 
 メールを送るには KAIMAIL_MCP_SEND=1 と KAIMAIL_SMTP_HOST が要る（無ければ、下書きを作るところまで）。
@@ -30,7 +30,7 @@ import kaimail_playbook as P  # noqa: E402
 import kaimail_chat as C  # noqa: E402
 
 K.load_env_file()
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 READONLY = os.environ.get("KAIMAIL_MCP_READONLY") == "1"
 CAN_SEND = os.environ.get("KAIMAIL_MCP_SEND") == "1"
 UIDS = {"type": "array", "items": {"type": "string"}, "minItems": 1,
@@ -72,6 +72,17 @@ MAIL_TOOLS = [
      "inputSchema": {"type": "object", "required": ["uid"], "properties": {
          "uid": {"type": "string", "description": "メールの uid（kaimail_board の結果や、メールのURLの _uid）"}, "folder": FOLDER,
          "save_attachments": {"type": "boolean", "description": "添付を KAIMAIL_SAVE_DIR/<uid>/ に保存する"}}},
+     "annotations": {"readOnlyHint": True}},
+    {"name": "kaimail_search",
+     "description": "受信箱とその下のフォルダ（振り分け先）から、言葉を含むメールを探す。見るのは受信箱のアカウントだけで、ほかのアカウントは見ない。フォルダ名も当たるので、相手の会社名で振り分けたフォルダの中身が出る。"
+                    "送ったメールの控えも、受信箱へ写してあれば見つかる。既定はフォルダ名・件名・差出人・宛先・Cc（名前の表示もアドレスも）で探し、body=true で本文も探す（遅い）。ゴミ箱と kaimail-* のフォルダは folder で名指ししたときだけ。"
+                    "言葉が複数なら全部を含むもの。新しい順に「日付・フォルダ・uid・差出人・宛先・件名」を返し、フォルダと uid はそのまま kaimail_read に渡せる。"
+                    "前に同じような件をどう進めたかを調べるときは、相手の会社名やフォルダ名でまずこれを使う。読むだけで、既読の印も付けない。",
+     "inputSchema": {"type": "object", "required": ["words"], "properties": {
+         "words": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "探す言葉（会社名・人名・アドレス・件名の一部など）"},
+         "folder": {"type": "string", "description": "このフォルダ（と、その下）だけを探す。省略で受信箱とその下の全部"},
+         "body": {"type": "boolean", "description": "本文も探す（省略でフォルダ名・件名・差出人・宛先・Cc だけ）"},
+         "limit": {"type": "integer", "description": "返す件数（既定 30・最大 200）"}}},
      "annotations": {"readOnlyHint": True}},
     {"name": "kaimail_reply",
      "description": "届いたメール1通への返信を作る・送る。" + SEND_NOTE,
@@ -127,7 +138,7 @@ CHAT_TOOLS = [
      "inputSchema": {"type": "object", "properties": {"ref": {"type": "string", "description": "やりとりの URL か番号（省略で一覧）"}}},
      "annotations": {"readOnlyHint": True}},
 ]
-TOOLS = [TOOLS[0], MAIL_TOOLS[0]] + PLAYBOOK_TOOLS[:2] + CHAT_TOOLS if READONLY else TOOLS + MAIL_TOOLS + PLAYBOOK_TOOLS + CHAT_TOOLS
+TOOLS = [TOOLS[0]] + MAIL_TOOLS[:2] + PLAYBOOK_TOOLS[:2] + CHAT_TOOLS if READONLY else TOOLS + MAIL_TOOLS + PLAYBOOK_TOOLS + CHAT_TOOLS
 
 
 def playbook_call(name, args):
@@ -172,6 +183,8 @@ def mail_call(name, args):
                 raise ValueError("uid は数字です")
             save = os.path.join(os.environ["KAIMAIL_SAVE_DIR"], uid)
         return K.read_text(uid, args.get("folder"), save)
+    if name == "kaimail_search":
+        return K.search(args.get("words") or [], args.get("folder"), bool(args.get("body")), args.get("limit") or 30)
     if name == "kaimail_move":
         return K.move(args.get("uids") or [], str(args.get("to") or ""), args.get("from"))
     files = _attach_paths(args.get("attach") or [])
