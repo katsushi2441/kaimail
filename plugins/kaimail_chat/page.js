@@ -172,25 +172,30 @@
     $('kc-mv-main').hidden = !open;
     var b = $('kc-mv-toggle'); b.textContent = open ? '本文を隠す' : '本文を表示'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
-  function mailHide() { $('kc-mv').hidden = true; mvKey = ''; }
+  var mvMid = '';
+  function mailHide() { $('kc-mv').hidden = true; mvKey = ''; mvMid = ''; }
   function mailView(m) {
     if (!m || !m.uid) return;
     var mbox = m.mbox || 'INBOX', key = mbox + ':' + m.uid;
     if (key === mvKey) return;
     mvKey = key;
     var q = '&_mbox=' + encodeURIComponent(mbox) + '&_uid=' + encodeURIComponent(m.uid);
+    // 処理が済んで別のフォルダへ移したメールも探せるように、Message-ID と件名も渡す
+    var qs = q + (m.mid ? '&_mid=' + encodeURIComponent(m.mid) : '') + (m.subject ? '&_subj=' + encodeURIComponent(m.subject) : '');
     $('kc-mv').hidden = false;
     $('kc-mv-subj').textContent = m.subject || ('uid ' + m.uid);
     $('kc-mv-open').href = './?_task=mail' + q + '&_action=show';
     $('kc-mv-meta').textContent = '';
     $('kc-mv-body').textContent = '読み込んでいます…';
     mvApply(mvOpen());
-    fetch('./?_task=mail&_action=plugin.kaimail_chat_mail' + q, {credentials: 'same-origin', cache: 'no-store'})
+    fetch('./?_task=mail&_action=plugin.kaimail_chat_mail' + qs, {credentials: 'same-origin', cache: 'no-store'})
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (key !== mvKey) return;
         if (!d.ok) { $('kc-mv-body').textContent = d.error || 'メールを読めませんでした'; return; }
         $('kc-mv-subj').textContent = d.subject || ('uid ' + d.uid);
+        mvMid = d.mid || '';
+        $('kc-mv-open').href = './?_task=mail&_mbox=' + encodeURIComponent(d.mbox) + '&_uid=' + encodeURIComponent(d.uid) + '&_action=show';
         var meta = $('kc-mv-meta'); meta.innerHTML = '';
         [['差出人', d.from], ['宛先', d.to], ['Cc', d.cc], ['日付', d.date], ['添付', (d.attachments || []).join('、')]].forEach(function (r) {
           if (!r[1]) return;
@@ -409,7 +414,7 @@
     var t = text.value.trim();
     if (!t || sendBtn.disabled) return;
     sendBtn.disabled = true;
-    var m = (!cur && mail) ? {uid: mail.uid, mbox: mail.mbox, subject: mail.subject,
+    var m = (!cur && mail) ? {uid: mail.uid, mbox: mail.mbox, subject: mail.subject, mid: mvMid,
       url: PAGE + '?_task=mail&_mbox=' + encodeURIComponent(mail.mbox) + '&_uid=' + encodeURIComponent(mail.uid) + '&_action=show'} : null;
     if (V.mode() !== 'off' && V.from === null) V.from = after;   // ここから後に届く返事を読み上げる
     call('/api/send', {id: cur || null, text: t, mail: m, voice: byVoice}).then(function (d) {

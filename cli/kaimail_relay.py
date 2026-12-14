@@ -343,7 +343,7 @@ class Relay:
             return self.out({"error": "指示が長すぎます（2万字まで）"}, 400)
         mail = d.get("mail") if isinstance(d.get("mail"), dict) else None
         if mail:
-            mail = {k: str(mail.get(k) or "")[:500] for k in ("url", "subject", "uid", "mbox")}
+            mail = {k: str(mail.get(k) or "")[:500] for k in ("url", "subject", "uid", "mbox", "mid")}
         if d.get("id"):
             th = self.mine(req, d["id"])
             if not th:

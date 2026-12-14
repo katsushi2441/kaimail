@@ -82,13 +82,31 @@ class kaimail_chat extends rcube_plugin
             exit;
         }
         $mbox = $mbox !== '' ? $mbox : 'INBOX';
-        try {
-            $msg = new rcube_message($uid, $mbox);
-        } catch (Throwable $e) {
-            $msg = null;
+        $mid = trim((string) rcube_utils::get_input_value('_mid', rcube_utils::INPUT_GET, true));   // true: <…> をタグとして消さない
+        $mid = preg_match('/^<[^<>\s"]{3,250}>$/', $mid) ? $mid : '';
+        $subj = trim((string) rcube_utils::get_input_value('_subj', rcube_utils::INPUT_GET));
+        $open = static function ($u, $f) {
+            try {
+                $m = new rcube_message($u, $f);
+                return empty($m->headers) ? null : $m;
+            } catch (Throwable $e) {
+                return null;
+            }
+        };
+        $msg = $open($uid, $mbox);
+        if ($msg && $mid !== '' && (string) ($msg->headers->messageID ?? '') !== $mid) {
+            $msg = null;   // 同じ番号に別のメールが入っている
         }
-        if (!$msg || empty($msg->headers)) {
-            echo json_encode(['ok' => false, 'error' => 'このメールが見つかりません（別のフォルダへ移した・消したなど）']);
+        if (!$msg && ($mid !== '' || $subj !== '')) {
+            // 処理が済んで別のフォルダへ移したメール: Message-ID（無ければ件名が同じもの）で全部のフォルダを探す
+            $found = $this->find_moved($mid, $subj);
+            if ($found) {
+                [$uid, $mbox] = $found;
+                $msg = $open($uid, $mbox);
+            }
+        }
+        if (!$msg) {
+            echo json_encode(['ok' => false, 'error' => 'このメールが見つかりません（消した・別のアカウントのメールなど）']);
             exit;
         }
         $limit = max(2000, (int) rcmail::get_instance()->config->get('kaimail_chat_mail_chars', 20000));
@@ -100,6 +118,7 @@ class kaimail_chat extends rcube_plugin
             'ok' => true,
             'uid' => $uid,
             'mbox' => $mbox,
+            'mid' => (string) ($msg->headers->messageID ?? ''),
             'subject' => (string) $msg->subject,
             'from' => $dec($msg->headers->from ?? ''),
             'to' => $dec($msg->headers->to ?? ''),
@@ -110,6 +129,47 @@ class kaimail_chat extends rcube_plugin
             'attachments' => array_values(array_filter(array_map(static fn ($p) => (string) ($p->filename ?? ''), (array) $msg->attachments))),
         ], JSON_UNESCAPED_UNICODE);
         exit;
+    }
+
+    /** Message-ID か件名で、購読している全部のフォルダからメールを探す。いちばん新しいものの [uid, フォルダ] */
+    private function find_moved(string $mid, string $subj): ?array
+    {
+        $storage = rcmail::get_instance()->get_storage();
+        $folders = (array) $storage->list_folders_subscribed('', '*', 'mail');
+        if (!$folders) {
+            return null;
+        }
+        $crit = $mid !== '' ? 'HEADER MESSAGE-ID ' . rcube_imap_generic::escape($mid) : 'CHARSET UTF-8 HEADER SUBJECT ' . rcube_imap_generic::escape($subj);
+        $best = null;
+        // 1本の接続のままフォルダを順に探す（Roundcube の複数フォルダ検索はフォルダごとに接続を張り、サーバーが詰まる）
+        foreach ($folders as $f) {
+            if ($f === 'INBOX' || preg_match('/(^|\.)(Trash|Junk|Spam|ゴミ箱|迷惑メール)$/u', $f)) {
+                continue;   // 受信箱は番号で見た。ゴミ箱は探さない
+            }
+            try {
+                $uids = (array) $storage->search_once($f, $crit)->get();
+            } catch (Throwable $e) {
+                continue;
+            }
+            foreach (array_slice($uids, -20) as $u) {
+                $hd = $storage->get_message_headers($u, $f);
+                if (!$hd) {
+                    continue;
+                }
+                // 件名で探したときは、件名がまったく同じものだけ（部分一致で別のメールを拾わない）
+                if ($mid === '' && trim(rcube_mime::decode_header((string) $hd->subject, $hd->charset ?? null)) !== $subj) {
+                    continue;
+                }
+                $t = (int) ($hd->timestamp ?? 0);
+                if (!$best || $t > $best[2]) {
+                    $best = [(string) $u, $f, $t];
+                }
+            }
+            if ($best && $mid !== '') {
+                break;   // Message-ID は1通に決まる
+            }
+        }
+        return $best ? [$best[0], $best[1]] : null;
     }
 
     public function page()
@@ -148,7 +208,7 @@ class kaimail_chat extends rcube_plugin
         echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">'
             . '<meta name="robots" content="noindex,nofollow"><title>AI に頼む - Kurage AI Mail</title>'
-            . '<link rel="stylesheet" href="plugins/kaimail_chat/page.css?v=5"></head><body>'
+            . '<link rel="stylesheet" href="plugins/kaimail_chat/page.css?v=6"></head><body>'
             . '<header class="kc-head"><a class="kc-back" href="./?_task=mail&amp;_mbox=INBOX">← 受信箱</a>'
             . (in_array('kaimail', $plugins, true) ? '<a class="kc-back" href="./?_task=mail&amp;_action=plugin.kaimail">ボード</a>' : '')
             . (in_array('kaimail_playbook', $plugins, true) ? '<a class="kc-back" href="./?_task=mail&amp;_action=plugin.kaimail_playbook">手順書</a>' : '')
@@ -176,7 +236,7 @@ class kaimail_chat extends rcube_plugin
             . '<label class="kc-opt kc-opt-voice">返事の読み上げ <select id="kc-speak"><option value="off">しない</option><option value="device">端末の声</option></select></label></div>'
             . '</form></main></div>'
             . '<script id="kc-cfg" type="application/json">' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
-            . '<script src="plugins/kaimail_chat/page.js?v=5"></script></body></html>';
+            . '<script src="plugins/kaimail_chat/page.js?v=6"></script></body></html>';
         exit;
     }
 }
