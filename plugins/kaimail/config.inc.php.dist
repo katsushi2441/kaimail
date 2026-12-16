@@ -53,3 +53,8 @@ $config['kaimail_recipient_views'] = [
     // 'you@example.co.jp',
     // ['address' => 'info@example.co.jp', 'label' => '通販の窓口'],
 ];
+
+// ブラウザを閉じてもログインを残す。true にすると、ログインのクッキーに Roundcube の session_lifetime（分）と同じ期限を付ける
+// （使うたびに延びるので、その間まったく使わなかったときだけ切れる）。共用のパソコンで使うなら false のまま。
+// 長く残すときは、Roundcube 本体の config.inc.php の $config['session_lifetime'] も長くする（例: 43200 = 30日）。
+$config['kaimail_remember_login'] = false;

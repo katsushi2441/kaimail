@@ -56,6 +56,12 @@ class kaimail extends rcube_plugin
             'attachment_box' => (bool) $c->get('kaimail_attachment_box', true),
             'recipient_views' => $this->recipient_views((array) $c->get('kaimail_recipient_views', [])),
         ];
+        // ブラウザを閉じてもログインを残す（設定 kaimail_remember_login・2026-12-17）。ログインの確認が済んだあとに必ず呼ばれる ready で、
+        // ログインの2つのクッキー（セッションと確認用）を「閉じると消える」ものから session_lifetime の分だけ残るものに出し直す。
+        // 使うたびに期限が延びるので、session_lifetime の間まったく使わなかったときだけ切れる。ログアウトすれば消える
+        if ((bool) $c->get('kaimail_remember_login', false)) {
+            $this->add_hook('ready', [$this, 'remember_login']);
+        }
         $this->register_action('plugin.kaimail', [$this, 'page']);
         $this->register_action('plugin.kaimail_set', [$this, 'set_state']);
         $this->register_action('plugin.kaimail_file', [$this, 'file_threads']);
@@ -547,5 +553,25 @@ class kaimail extends rcube_plugin
             }
         }
         return $this->cfg['default_folder'];
+    }
+
+    /**
+     * ログインのクッキーを、ブラウザを閉じても残るものに出し直す（設定 kaimail_remember_login）。
+     * Roundcube はセッションのクッキーと確認用のクッキー（roundcube_sessauth）を期限なし＝閉じると消える形で出す。
+     * サーバー側のセッションは session_lifetime（分）まで生きているので、クッキーにも同じ期限を付ける。
+     */
+    public function remember_login($args)
+    {
+        $rcmail = rcmail::get_instance();
+        if (empty($_SESSION['user_id']) || session_id() === '') {
+            return $args;
+        }
+        $exp = time() + max(1, (int) $rcmail->config->get('session_lifetime', 10)) * 60;
+        rcube_utils::setcookie(session_name(), session_id(), $exp);
+        $auth = (string) ($rcmail->config->get('session_auth_name') ?: 'roundcube_sessauth');
+        if (!empty($_COOKIE[$auth])) {   // check_auth が時間の区切りで新しくしたときは $_COOKIE も新しい値になっている
+            rcube_utils::setcookie($auth, (string) $_COOKIE[$auth], $exp);
+        }
+        return $args;
     }
 }
