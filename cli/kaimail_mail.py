@@ -271,6 +271,11 @@ def compose_new(to, subject, body, cc=(), send_as=None, files=()):
     return _base(acc, subject, list(to), list(cc), body, files), acc
 
 
+# 引用に入れない行: 通販の通知メールの末尾にある当社の管理画面の URL（「管理画面で返信: https://…/admin.php?a=inquiry&id=…」）。
+# お客様への返信で引用すると、管理画面の場所を相手に見せてしまう（2026-12-16 氣工社 加藤様あてで送ってしまい叱責）
+QUOTE_DROP = re.compile(r"管理画面|admin\.php|/admin/|/wp-admin|_task=|kcrmagent", re.I)
+
+
 def compose_reply(uid, body, folder=None, to=None, cc=(), subject=None, send_as=None, files=(), quote=None):
     """返信を組み立てる。to を指定しなければ元の差出人あてで、元の Cc も引き継ぐ（自分は除く）。
     quote は元の本文を引用するか。指定しなければ、元の差出人に返すときだけ引用する（宛先を変えたときは引用しない）"""
@@ -286,7 +291,8 @@ def compose_reply(uid, body, folder=None, to=None, cc=(), subject=None, send_as=
     if (quote if quote is not None else not to):
         ob = orig.get_body(preferencelist=("plain",))
         if ob is not None:
-            text += f"\n\n{orig['date']}, {orig['from']} wrote:\n" + "\n".join("> " + l for l in ob.get_content().rstrip().splitlines()) + "\n"
+            lines = [l for l in ob.get_content().rstrip().splitlines() if not QUOTE_DROP.search(l)]
+            text += f"\n\n{orig['date']}, {orig['from']} wrote:\n" + "\n".join("> " + l for l in lines) + "\n"
     msg = _base(acc, subject or (osubj if osubj.lower().startswith("re:") else "Re: " + osubj), [to] if to else [str(orig["from"])], cc_all, text, files)
     # Message-ID が折り返して届く（「Message-ID:  <…>」で改行と空白が前に付く）ことがある。そのまま入れると
     # In-Reply-To が =?utf-8?q?…?= に変換され、相手のメールソフトでやりとりがつながらない（2026-12-14 ルボウ様あて）
