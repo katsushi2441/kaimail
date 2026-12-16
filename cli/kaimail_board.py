@@ -140,6 +140,10 @@ def folder_for(th, cfg):
     for folder, words in (cfg.get("folder_rules") or {}).items():
         if any(w and w.lower() in text for w in words):
             return folder
+    addr = {k.lower(): v for k, v in (cfg.get("address_folders") or {}).items()}
+    for c in cps:
+        if c.lower() in addr:
+            return addr[c.lower()]
     return cfg.get("default_folder", "その他")
 
 

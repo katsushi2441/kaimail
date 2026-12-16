@@ -22,6 +22,11 @@ $config['kaimail_folder_rules'] = [
     // '通販' => ['ご注文', 'order'],
 ];
 
+// 規則に当たらないとき、相手のアドレスで決める振り分け先（前に同じ相手を振り分けたフォルダ）。
+// 例: ['taro@example.com' => 'お客様'] 。JSON のファイルから読むなら
+//   $config['kaimail_address_folders'] = json_decode((string) @file_get_contents(__DIR__ . '/address_folders.json'), true) ?: [];
+$config['kaimail_address_folders'] = [];
+
 // どれにも当たらないときの振り分け先
 $config['kaimail_default_folder'] = 'その他';
 

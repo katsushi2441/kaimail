@@ -45,6 +45,7 @@ class kaimail extends rcube_plugin
             'notify' => array_map('strtolower', (array) $c->get('kaimail_notify_addresses', [])),
             'suppliers' => array_change_key_case((array) $c->get('kaimail_supplier_folders', []), CASE_LOWER),
             'rules' => (array) $c->get('kaimail_folder_rules', []),
+            'addresses' => array_change_key_case((array) $c->get('kaimail_address_folders', []), CASE_LOWER),
             'default_folder' => (string) $c->get('kaimail_default_folder', 'その他'),
             'order_pattern' => (string) $c->get('kaimail_order_pattern', ''),
             'order_url' => (string) $c->get('kaimail_order_url', ''),
@@ -518,7 +519,7 @@ class kaimail extends rcube_plugin
         return $threads;
     }
 
-    /** 振り分け先（設定の kaimail_supplier_folders → kaimail_folder_rules → kaimail_default_folder の順） */
+    /** 振り分け先（設定の kaimail_supplier_folders → kaimail_folder_rules → kaimail_address_folders（相手のアドレス）→ kaimail_default_folder の順） */
     private function folder_for(array $cps, array $xs): string
     {
         foreach (array_keys($cps) as $mail) {
@@ -537,6 +538,12 @@ class kaimail extends rcube_plugin
                 if ($w !== '' && str_contains($text, mb_strtolower($w))) {
                     return (string) $folder;
                 }
+            }
+        }
+        foreach (array_keys($cps) as $mail) {
+            $f = $this->cfg['addresses'][strtolower($mail)] ?? '';
+            if ($f !== '') {
+                return (string) $f;
             }
         }
         return $this->cfg['default_folder'];
