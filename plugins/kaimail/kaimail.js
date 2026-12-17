@@ -107,8 +107,88 @@
     else if ($('#message-header').length) $('#message-header').before(box);
     else $('body').prepend(box);
   }
+  // メールを開いた画面に、そのやりとりの列を変えるボタン（要対応・相手待ち・完了）と「振り分ける」を出す（2026-12-17）。
+  // 「このメールを AI に頼む」の右に並べる。受信箱のメールだけ（ほかのフォルダのメールはボードに無いので出さない）。
+  // 列はボードと同じく、やりとりの全部のメールに付け直す。「振り分ける」は完了のときだけ押せ、ボードと同じ振り分け先へ移す
+  function initKaimailThreadButtons() {
+    if (!window.rcmail || rcmail.task !== 'mail' || !rcmail.env.kaimail_thread_buttons) return;
+    if (rcmail.env.action !== 'show' && rcmail.env.action !== 'preview') return;
+    if (!rcmail.env.uid || rcmail.env.mailbox !== 'INBOX' || $('#kaimail-thread-buttons').length) return;
+    var NAMES = {todo: '要対応', wait: '相手待ち', done: '完了'};
+    var box = $('<span id="kaimail-thread-buttons" class="kaimail-thread-buttons"></span>');
+    var btns = {};
+    ['todo', 'wait', 'done'].forEach(function (k) {
+      btns[k] = $('<button type="button" class="kaimail-tb kaimail-tb-' + k + '"></button>').text(NAMES[k])
+        .on('click', function () { post({_op: 'set', _to: k}).then(show); });
+      box.append(btns[k]);
+    });
+    var file = $('<button type="button" class="kaimail-tb kaimail-tb-file">振り分ける</button>');
+    var msg = $('<span class="kaimail-tb-msg"></span>');
+    box.append(file).append(msg);
+    var cur = null;
+    function post(data) {
+      var body = new URLSearchParams();
+      body.append('_token', rcmail.env.request_token);
+      body.append('_uid', rcmail.env.uid);
+      Object.keys(data).forEach(function (k) { body.append(k, data[k]); });
+      box.find('button').prop('disabled', true);
+      return fetch('./?_task=mail&_action=plugin.kaimail_msg', {method: 'POST', body: body, credentials: 'same-origin'})
+        .then(function (r) { return r.json(); })
+        .catch(function () { return {ok: false, error: 'network'}; });
+    }
+    function show(r) {
+      box.find('button').prop('disabled', false);
+      if (!r || !r.ok) {
+        if (r && r.error === 'not in inbox') { box.remove(); return; }
+        msg.text(r && r.error === 'not done' ? '完了にしてから振り分けます' : '変えられませんでした');
+        return;
+      }
+      cur = r;
+      Object.keys(btns).forEach(function (k) { btns[k].toggleClass('kaimail-tb-on', r.state === k).attr('aria-pressed', r.state === k ? 'true' : 'false'); });
+      file.prop('disabled', r.state !== 'done').attr('title', r.state === 'done' ? '「' + r.folder + '」へ移します' : '完了にすると振り分けられます');
+      msg.text(r.state === 'done' ? '→ ' + r.folder : '');
+    }
+    file.on('click', function () {
+      post({_op: 'file'}).then(function (r) {
+        if (!r || !r.ok) { show(r); return; }
+        box.find('button').prop('disabled', true);
+        msg.text('「' + r.folder + '」へ振り分けました（' + r.count + '通）');
+        // 一覧を開き直す（プレビューなら親の画面の一覧、単独で開いていれば受信箱へ戻る）
+        setTimeout(function () {
+          try {
+            if (rcmail.env.action === 'preview' && window.parent && window.parent.rcmail) {
+              window.parent.rcmail.command('list', window.parent.rcmail.env.mailbox);
+              return;
+            }
+          } catch (e) {}
+          window.location.href = './?_task=mail&_mbox=INBOX';
+        }, 1200);
+      });
+    });
+    function place() {
+      var ask = $('#kaimail-chat-ask');
+      if (ask.length) { ask.after(box); return true; }
+      return false;
+    }
+    if (!place()) {
+      // 「AI に頼む」のボタンは別のプラグインが少しあとに出すので、少し待ってその右に置く。無ければ URL の枠の中へ
+      var n = 0, tm = setInterval(function () {
+        if (place() || ++n > 10) {
+          clearInterval(tm);
+          if (!box.parent().length) {
+            var bar = $('#kaimail-message-url');
+            if (bar.length) bar.append(box);
+            else if ($('#message-header').length) $('#message-header').before(box);
+            else $('body').prepend(box);
+          }
+        }
+      }, 150);
+    }
+    post({_op: 'info'}).then(show);
+  }
   if (window.rcmail) {
     rcmail.add_onload(initKaimail); rcmail.add_onload(initKaimailRecipientViews);
     rcmail.add_onload(initKaimailMessageUrl); rcmail.add_onload(initKaimailAttachments);
+    rcmail.add_onload(initKaimailThreadButtons);
   }
 })();

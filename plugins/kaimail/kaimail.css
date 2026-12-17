@@ -23,3 +23,13 @@ html.layout-phone .kaimail-mobile-nav,html.layout-small .kaimail-mobile-nav{disp
 .kaimail-mobile-link.kaimail-mobile-board{background:#1f6feb;color:#fff!important}
 @media (max-width:600px){.kaimail-message-url{margin:8px 6px}.kaimail-attachments{margin:6px 6px 10px}.kaimail-att-btn{padding:9px 14px}}
 
+/* メールを開いた画面の、列を変えるボタンと「振り分ける」（2026-12-17） */
+.kaimail-thread-buttons{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.kaimail-tb{padding:6px 12px;border:1px solid #b9c6d4;border-radius:8px;background:#fff;color:#1d2433;font-weight:600;font-size:13px;cursor:pointer}
+.kaimail-tb:disabled{opacity:.45;cursor:default}
+.kaimail-tb-todo.kaimail-tb-on{background:#d9480f;border-color:#d9480f;color:#fff}
+.kaimail-tb-wait.kaimail-tb-on{background:#1d6fb8;border-color:#1d6fb8;color:#fff}
+.kaimail-tb-done.kaimail-tb-on{background:#2b8a3e;border-color:#2b8a3e;color:#fff}
+.kaimail-tb-file{border-color:#2b8a3e;color:#2b8a3e}
+.kaimail-tb-file:not(:disabled):hover{background:#2b8a3e;color:#fff}
+.kaimail-tb-msg{font-size:12px;color:#555}

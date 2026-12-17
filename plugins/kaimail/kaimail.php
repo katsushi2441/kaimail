@@ -67,16 +67,21 @@ class kaimail extends rcube_plugin
         $this->register_action('plugin.kaimail_file', [$this, 'file_threads']);
         $this->register_action('plugin.kaimail_note', [$this, 'save_note']);
         $this->register_action('plugin.kaimail_prio', [$this, 'set_prio']);
+        $this->register_action('plugin.kaimail_msg', [$this, 'message_thread']);
 
         $rcmail = rcmail::get_instance();
         $showing = in_array((string) $rcmail->action, ['show', 'preview'], true);
-        if ($rcmail->task === 'mail' && (empty($rcmail->action) || ($showing && ($this->cfg['message_url'] || $this->cfg['attachment_box'])))) {
+        if ($rcmail->task === 'mail' && (empty($rcmail->action) || $showing)) {
             $this->include_script('kaimail.js');
             $this->include_stylesheet('kaimail.css');
             if ($showing && $this->cfg['message_url']) {
                 // メールを開いた画面に、その1通を指す URL とコピーボタンを出す（AI に渡すときにどの受信箱かも分かるよう、アカウントも付ける）
                 $rcmail->output->set_env('kaimail_message_url', true);
                 $rcmail->output->set_env('kaimail_user', (string) $rcmail->get_user_name());
+            }
+            if ($showing) {
+                // メールを開いた画面に、そのやりとりの列（要対応・相手待ち・完了）を変えるボタンと「振り分ける」を出す（受信箱のメールだけ・2026-12-17）
+                $rcmail->output->set_env('kaimail_thread_buttons', true);
             }
             if ($showing && $this->cfg['attachment_box']) {
                 $rcmail->output->set_env('kaimail_attachment_box', true);
@@ -311,6 +316,63 @@ class kaimail extends rcube_plugin
             }
         }
         $this->json(['ok' => true, 'moved' => $moved]);
+    }
+
+    /**
+     * メールを開いた画面のボタン用（2026-12-17 ユーザー「AIに頼むボタンの右側に、完了とか相手待ちとかのステータスを変えるボタンと振分けボタン」）。
+     * _uid の1通が入っているやりとりを探し、_op=info でいまの列と振り分け先を返す。_op=set（_to=todo|wait|done）は
+     * ボードと同じくやりとりの全部のメールに印を付け直す。_op=file は完了のやりとりだけを、ボードと同じ振り分け先へ移す。
+     */
+    public function message_thread()
+    {
+        $this->guard();
+        $uid = (int) rcube_utils::get_input_string('_uid', rcube_utils::INPUT_POST);
+        $op = (string) rcube_utils::get_input_string('_op', rcube_utils::INPUT_POST);
+        $find = function () use ($uid) {
+            foreach ($this->threads() as $t) {
+                if (in_array($uid, $t['uids'], true)) {
+                    return $t;
+                }
+            }
+            return null;
+        };
+        $t = $uid > 0 ? $find() : null;
+        if (!$t) {
+            $this->json(['ok' => false, 'error' => 'not in inbox'], 404);
+        }
+        if ($op === 'set') {
+            $to = rcube_utils::get_input_string('_to', rcube_utils::INPUT_POST);
+            if (!in_array($to, ['todo', 'wait', 'done'], true)) {
+                $this->json(['ok' => false, 'error' => 'bad request'], 400);
+            }
+            $conn = $this->conn();
+            $set = implode(',', $t['uids']);
+            foreach (self::STATE_FLAGS as $f) {
+                $conn->unflag('INBOX', $set, $f);
+            }
+            $conn->flag('INBOX', $set, 'kb_' . $to);
+            $t = $find() ?: $t;
+        } elseif ($op === 'file') {
+            if ($t['state'] !== 'done') { // ボードと同じく、完了のやりとりだけを動かす
+                $this->json(['ok' => false, 'error' => 'not done', 'state' => $t['state']], 409);
+            }
+            $storage = rcmail::get_instance()->get_storage();
+            $delim = $storage->get_hierarchy_delimiter() ?: '.';
+            $folder = 'INBOX' . $delim . implode($delim, array_map(
+                static fn ($p) => rcube_charset::convert($p, 'UTF-8', 'UTF7-IMAP'),
+                explode('.', $t['folder'])
+            ));
+            if (!$storage->folder_exists($folder)) {
+                $storage->create_folder($folder, true);
+            }
+            if (!$storage->move_message($t['uids'], $folder, 'INBOX')) {
+                $this->json(['ok' => false, 'error' => 'move failed'], 500);
+            }
+            $this->json(['ok' => true, 'moved' => true, 'folder' => $t['folder'], 'count' => count($t['uids'])]);
+        } elseif ($op !== 'info') {
+            $this->json(['ok' => false, 'error' => 'bad request'], 400);
+        }
+        $this->json(['ok' => true, 'state' => $t['state'], 'folder' => $t['folder'], 'count' => count($t['uids'])]);
     }
 
     public function save_note()
