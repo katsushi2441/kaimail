@@ -129,6 +129,14 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
 .modal .murl button{border-color:#1d6fb8;background:#1d6fb8;color:#fff}
 .modal .murl small{color:#555}
 .modal button{border:1px solid #c9d1db;background:#fff;border-radius:6px;padding:4px 12px;cursor:pointer;font-family:inherit}
+.modal .mtb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}
+.modal .mtb button{font-weight:600}
+.modal .mtb button.on[data-to=todo]{background:#d9480f;border-color:#d9480f;color:#fff}
+.modal .mtb button.on[data-to=wait]{background:#1d6fb8;border-color:#1d6fb8;color:#fff}
+.modal .mtb button.on[data-to=done]{background:#2b8a3e;border-color:#2b8a3e;color:#fff}
+.modal .mtb .mtb-file{border-color:#2b8a3e;color:#2b8a3e}
+.modal .mtb .mtb-file:disabled{opacity:.45;cursor:default}
+.modal .mtb small{color:#555}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:30}
 .kb-playbook{border:1px solid #1f6feb;color:#1f6feb;background:#fff;border-radius:8px;padding:4px 12px;text-decoration:none;font-size:14px}
 .kp-card-rec{display:block;width:100%;margin-top:6px;padding:3px 8px;border:1px solid #f0c36d;border-radius:6px;background:#fffaf0;color:#8a5a00;font:inherit;font-size:12px;font-weight:700;text-align:left;cursor:pointer}
@@ -234,7 +242,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
     <div><b>AI に頼む画面がメーラーの中に</b>受信箱・ボード・メールを開いた画面から「AI に頼む」を開くと、そのメールの URL が付いた状態で AI とやりとりできます。スマホでも使え、「声で話す」を押せば、聞く・送る・返事を読み上げる、を続けます。</div>
     <div><b>宛先別受信箱</b>1つの受信箱に複数のアドレス宛てのメールを集めているとき、受信箱の左のボタンで「このアドレス宛てだけ」に絞れます。</div>
     <div><b>添付ファイルを見やすく</b>メールを開くと、添付ファイルを「開く」「ダウンロード」のボタンで上に出します。</div>
-    <div><b>完了はフォルダへ振り分け</b>完了にしたやりとりを、仕入先のドメインや件名の言葉で決めたフォルダへ、1件ずつ、またはまとめて移します。</div>
+    <div><b>完了はフォルダへ振り分け</b>完了にしたやりとりを、仕入先のドメインや件名の言葉で決めたフォルダへ、1件ずつ、またはまとめて移します。メールを開いた画面の上にも「要対応」「相手待ち」「完了」「振り分ける」のボタンが出るので、読み終えたら「完了」→「振り分ける」で片付けられます。</div>
     <div><b>カードにメモ</b>カードごとに「次にやること」を書いておけます。同じ受信箱を見る人にも伝わります。</div>
     <div><b>受発注の画面へつなぐ</b>件名の受注番号を拾って、受発注システムの案件へのリンクをカードに出せます（Kurage Order Desk と組み合わせられます）。</div>
   </div>
@@ -271,7 +279,7 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
   <div id="kp-doc"></div>
 </section>
 
-<div class="modal" id="modal"><div><h3 id="m-subj"></h3><div class="mhead" id="m-head"></div><div class="murl"><span>このメールのURL</span><input type="text" id="m-url" readonly aria-label="このメールのURL"><button type="button" id="m-copy">コピー</button><small id="m-user"></small></div><div id="m-body"></div><p><button type="button" id="m-close">閉じる</button></p></div></div>
+<div class="modal" id="modal"><div><h3 id="m-subj"></h3><div class="mhead" id="m-head"></div><div class="murl"><span>このメールのURL</span><input type="text" id="m-url" readonly aria-label="このメールのURL"><button type="button" id="m-copy">コピー</button><small id="m-user"></small></div><div class="mtb" id="m-tb"></div><div id="m-body"></div><p><button type="button" id="m-close">閉じる</button></p></div></div>
 
 <script>
 (function () {
@@ -416,7 +424,29 @@ footer{margin:30px 0 0;padding:16px 0 26px;border-top:1px solid #dde3ea;color:#5
     document.getElementById('m-url').value = MAIL_BASE + '?_task=mail&_mbox=INBOX&_uid=' + t.uid + '&_action=show';
     document.getElementById('m-user').textContent = MAIL_USER;
     document.getElementById('m-copy').textContent = 'コピー';
+    renderMtb(t);
     document.getElementById('modal').classList.add('on');
+  }
+  // 実物と同じく、開いたメールの上に列を変えるボタン（要対応・相手待ち・完了）と「振り分ける」を出す（2026-12-17）。
+  // 振り分けるは完了のときだけ押せる。押すと、ボードの振り分けと同じく受信箱から消える
+  function renderMtb(t) {
+    var box = document.getElementById('m-tb'), h = '';
+    ['todo', 'wait', 'done'].forEach(function (k) { h += '<button type="button" data-to="' + k + '"' + (t.state === k ? ' class="on" aria-pressed="true"' : '') + '>' + NAMES[k] + '</button>'; });
+    h += '<button type="button" class="mtb-file"' + (t.state === 'done' ? ' title="「' + esc(t.folder) + '」へ移します"' : ' disabled title="完了にすると振り分けられます"') + '>振り分ける</button>';
+    if (t.state === 'done') h += '<small>→ ' + esc(t.folder) + '</small>';
+    box.innerHTML = h;
+    box.querySelectorAll('button[data-to]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (t.state === btn.dataset.to) return;
+        setState(t, btn.dataset.to); render([t.uid]); renderMtb(t);
+        document.getElementById('m-head').textContent = t.who + '・' + t.mails.length + '通・列: ' + NAMES[t.state] + '・優先度: ' + PRIO[t.prio];
+      });
+    });
+    box.querySelector('.mtb-file').addEventListener('click', function () {
+      if (t.state !== 'done') return;
+      document.getElementById('modal').classList.remove('on');
+      fileThreads([t]);
+    });
   }
   var MAIL_BASE = 'https://mail.kurage-shoji.example/', MAIL_USER = 'info@kurage-shoji.example';
   document.getElementById('m-url').addEventListener('click', function () { this.select(); });
