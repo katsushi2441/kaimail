@@ -208,7 +208,7 @@ class kaimail_chat extends rcube_plugin
         echo '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">'
             . '<meta name="robots" content="noindex,nofollow"><title>AI に頼む - Kurage AI Mail</title>'
-            . '<link rel="stylesheet" href="plugins/kaimail_chat/page.css?v=6"></head><body>'
+            . '<link rel="stylesheet" href="plugins/kaimail_chat/page.css?v=8"></head><body>'
             . '<header class="kc-head"><a class="kc-back" href="./?_task=mail&amp;_mbox=INBOX">← 受信箱</a>'
             . (in_array('kaimail', $plugins, true) ? '<a class="kc-back" href="./?_task=mail&amp;_action=plugin.kaimail">ボード</a>' : '')
             . (in_array('kaimail_playbook', $plugins, true) ? '<a class="kc-back" href="./?_task=mail&amp;_action=plugin.kaimail_playbook">手順書</a>' : '')
@@ -236,7 +236,7 @@ class kaimail_chat extends rcube_plugin
             . '<label class="kc-opt kc-opt-voice">返事の読み上げ <select id="kc-speak"><option value="off">しない</option><option value="device">端末の声</option></select></label></div>'
             . '</form></main></div>'
             . '<script id="kc-cfg" type="application/json">' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
-            . '<script src="plugins/kaimail_chat/page.js?v=6"></script></body></html>';
+            . '<script src="plugins/kaimail_chat/page.js?v=7"></script></body></html>';
         exit;
     }
 }

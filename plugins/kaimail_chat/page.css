@@ -97,3 +97,9 @@ body.kc-show-list .kc-list{display:block}body.kc-show-list .kc-chat{display:none
 .kc-mv-k{display:inline-block;min-width:3.5em;color:#8b949e;margin-right:6px}
 .kc-mv-body{margin:6px 0 0;max-height:32vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:inherit;font-size:13px;line-height:1.6;background:#f8fafc;border:1px solid #e6eaf0;border-radius:6px;padding:8px 10px}
 @media (max-width:720px){.kc-mv{padding:6px 10px}.kc-mv-body{max-height:26vh}}
+/* 返事の中のコードブロック（返信案など）のコピー。スマホでも押しやすい大きさで、ブロックの上の右端に出す */
+.kc-code{margin:6px 0}
+.kc-code pre{margin-top:0;border-top-left-radius:0;border-top-right-radius:0}
+.kc-code-copy{display:inline-block;padding:6px 14px;min-height:34px;border:1px solid #1f6feb;border-bottom:none;border-radius:6px 6px 0 0;background:#1f6feb;color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.kc-code-copy:hover{background:#1a5fd0}
+.kc-code-copy.kc-done{background:#1a7f37;border-color:#1a7f37}

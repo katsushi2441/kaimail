@@ -54,7 +54,7 @@
       if (/^```/.test(l)) {
         flush(); var code = []; i++;
         while (i < lines.length && !/^```/.test(lines[i])) code.push(lines[i++]);
-        i++; out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>'); continue;
+        i++; out.push('<div class="kc-code"><button type="button" class="kc-code-copy">コピー</button><pre><code>' + esc(code.join('\n')) + '</code></pre></div>'); continue;
       }
       if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
         flush(); var rows = [];
@@ -440,6 +440,25 @@
     $('kc-enter').checked = localStorage.getItem('kaimail-chat-enter') !== '0';
     $('kc-enter').addEventListener('change', function () { localStorage.setItem('kaimail-chat-enter', this.checked ? '1' : '0'); });
   } catch (e) { /* 保存できないブラウザでは、毎回「Enter で送る」 */ }
+  // 返事の中のコードブロック（返信案・コマンドなど）を、ボタン1つでコピーする。中身だけを写す（「コピー」の字は入れない）
+  function copyText(s, done) {
+    var fallback = function () {
+      var ta = document.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, s.length);
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove(); if (ok) done(); else prompt('コピーしてください', s);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(done, fallback); else fallback();
+  }
+  log.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.kc-code-copy');
+    if (!b) return;
+    var code = b.parentNode.querySelector('code');
+    copyText(code ? code.textContent : '', function () {
+      b.textContent = 'コピーしました'; b.classList.add('kc-done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('kc-done'); }, 2000);
+    });
+  });
   $('kc-list-btn').addEventListener('click', function () { document.body.classList.toggle('kc-show-list'); });
   $('kc-copy').addEventListener('click', function () {
     var btn = this, s = PAGE + '?_task=mail&_action=plugin.kaimail_chat&_id=' + cur + '\n（アカウント: ' + CFG.user + '）';
