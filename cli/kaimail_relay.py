@@ -22,12 +22,15 @@ Claude Code は Anthropic 公式の部品（Claude Agent SDK）で動かす。�
                         無ければ、画面は端末（ブラウザ）の声で読み上げる
   KAIMAIL_CHAT_VOICE_PROMPT  声で頼まれたときに AI へ添える指示（省くと「短い話し言葉で。表・コード・URL は声にしない」）
   KAIMAIL_CHAT_FOLDER   記録を残すメールサーバーのフォルダ（既定 kaimail-chat）。KAIMAIL_IMAP_* が無ければ、記録はこのマシンにだけ残る
+  KAIMAIL_CHAT_KEEP     返事のあと、Claude Code を起動したまま待つ秒（既定 600）。続けて頼むと、起動の待ちが無い。0 で毎回起動し直す
+  KAIMAIL_CHAT_KEEP_MAX 起動したまま待たせておくやりとりの数（既定 3）。超えたら、いちばん前に使ったものから閉じる
 
 AI が動いている間に送られた指示は積んでおき、いまの返事が終わったら続けて動かす（5件まで。止めると取り消す）。
 コマンド（Bash）の確認は、道具の単位では覚えず、「このコマンド」か「この書き出しのコマンド」（つなぎの記号が無いものだけ）で覚える。
 
 やりとりは1件ごとに KAIMAIL_CHAT_DIR に置き、返事が1つ終わるたびにメールサーバーの専用フォルダへも写す（cli/kaimail_chat.py で読める）。
 1件のやりとりは、1つの Claude Code のセッション（--resume で続きから）。
+返事のあとも Claude Code をしばらく起動したままにし（KAIMAIL_CHAT_KEEP）、続きの指示は同じプロセスへ渡す。閉じたあとの指示は --resume で起動し直す。
 
 通行証: base64url(JSON {"u": ログイン名, "e": 期限の秒}) + "." + HMAC-SHA256(secret, 前半) の16進。期限が切れたら画面が取り直す。
 """
@@ -97,7 +100,10 @@ class Thread:
         self.relay, self.doc = relay, doc
         self.cond = asyncio.Condition()
         self.task = None          # いま動いている返事
-        self.client = None
+        self.client = None        # 起動したままの Claude Code（持ち主は keeper。ほかのタスクからは interrupt だけ）
+        self.keeper = None        # Claude Code を起動したまま持つタスク（SDK は、つないだタスクの中でしか使えない）
+        self.jobs = None          # keeper へ渡す指示: (文, 結果を返す Future)。None は「閉じる」
+        self.used = 0             # 最後に使った時刻（数が多いとき、古いものから閉じる）
         self.waiting = {}         # 確認の問い: pid → Future
         self.queue = []           # AI が動いている間に積まれた指示: [{"text", "prompt"}]
 
@@ -181,29 +187,99 @@ class Thread:
             await self.add("user", text=q["text"])
             prompt = q["prompt"]
 
-    async def run(self, text):
-        r = self.relay
-        opts = ClaudeAgentOptions(
-            cwd=r.cwd, resume=self.doc.get("session_id") or None, permission_mode=cfg("MODE", "default"),
+    def options(self):
+        return ClaudeAgentOptions(
+            cwd=self.relay.cwd, resume=self.doc.get("session_id") or None, permission_mode=cfg("MODE", "default"),
             setting_sources=["user", "project", "local"], can_use_tool=self.ask,
             system_prompt={"type": "preset", "preset": "claude_code", "append": cfg("PROMPT") or DEFAULT_PROMPT},
             model=cfg("MODEL") or None)
+
+    async def keep(self, jobs):
+        """Claude Code を起動したまま持ち、渡された指示を順に動かす。KEEP 秒 指示が無ければ閉じる。
+        つなぐ・動かす・閉じるを、このタスクの中だけで行う（SDK の決まり）"""
+        client, hold = None, self.relay.keep
         try:
-            async with ClaudeSDKClient(opts) as client:
-                self.client = client
-                await client.query(text)
-                async for msg in client.receive_response():
-                    await self.on_message(msg)
+            while True:
+                try:
+                    job = await asyncio.wait_for(jobs.get(), hold if client else 5)
+                except asyncio.TimeoutError:
+                    job = None
+                if job is None:      # 待ち時間が過ぎた・閉じるよう言われた
+                    if self.jobs is jobs and jobs.empty():
+                        self.keeper = self.jobs = None   # この行までに await は無いので、指示の取りこぼしは起きない
+                        return
+                    continue
+                text, fut = job
+                for attempt in (1, 2):
+                    reused, got = client is not None, False
+                    try:
+                        if client is None:
+                            client = ClaudeSDKClient(self.options())
+                            await client.connect()
+                        self.client = client
+                        await client.query(text)
+                        async for msg in client.receive_response():
+                            got = True
+                            await self.on_message(msg)
+                        break
+                    except Exception as e:
+                        client = await self.drop(client)
+                        if reused and not got and attempt == 1:
+                            continue   # 待たせている間に落ちていた。起動し直して、同じ指示をもう一度渡す
+                        if not fut.done():
+                            fut.set_exception(e)
+                        break
+                if not fut.done():
+                    fut.set_result(None)
+                self.used = time.time()
+                if hold <= 0:        # 起動したままにしない設定
+                    client = await self.drop(client)
+                if client is None and self.jobs is jobs and jobs.empty():   # 持っているものが無いなら、このタスクも終える
+                    self.keeper = self.jobs = None
+                    return
+        finally:
+            if self.jobs is jobs:
+                self.keeper = self.jobs = None
+            await self.drop(client)
+
+    async def drop(self, client):
+        if self.client is client:
+            self.client = None
+        if client is not None:
+            try:
+                await client.disconnect()
+            except Exception:
+                pass
+        return None
+
+    def close(self):
+        """起動したままの Claude Code を閉じるよう頼む（動いている最中なら、その返事のあとで閉じる）"""
+        if self.jobs is not None:
+            self.jobs.put_nowait(None)
+
+    async def run(self, text):
+        r = self.relay
+        fut = asyncio.get_running_loop().create_future()
+        try:
+            if self.keeper is None or self.keeper.done():
+                r.trim(self)
+                self.jobs = asyncio.Queue()
+                self.keeper = asyncio.create_task(self.keep(self.jobs))
+            self.used = time.time()
+            self.jobs.put_nowait((text, fut))
+            await fut
         except asyncio.CancelledError:
+            if self.keeper is not None:   # 止められた。起動したままの Claude Code ごと閉じる（次の指示は --resume で起動し直す）
+                self.keeper.cancel()
+                self.keeper = self.jobs = None
             await self.add("note", text="止めました")
             raise
         except Exception as e:  # Claude Code が起動できない・途中で落ちた
             await self.add("error", text=f"AI を動かせませんでした: {type(e).__name__}: {e}"[:600])
         finally:
-            self.client = None
-            for fut in self.waiting.values():
-                if not fut.done():
-                    fut.set_result("stop")
+            for w in self.waiting.values():
+                if not w.done():
+                    w.set_result("stop")
             await self.changed()
             asyncio.get_running_loop().run_in_executor(None, r.mirror, json.loads(json.dumps(self.doc)))
 
@@ -246,6 +322,8 @@ class Relay:
         self.has_imap = bool(os.environ.get("KAIMAIL_IMAP_HOST") and os.environ.get("KAIMAIL_IMAP_USER"))
         self.tts_url = cfg("TTS_URL")
         self.tts_lock = asyncio.Lock()   # 読み上げは1つずつ（GPU を取り合わない）
+        self.keep = float(cfg("KEEP", "600") or 0)        # 返事のあと、Claude Code を起動したまま待つ秒
+        self.keep_max = max(1, int(cfg("KEEP_MAX", "3") or 3))
         self.threads = {}
         for p in sorted(self.dir.glob("*.json")):
             try:
@@ -257,6 +335,13 @@ class Relay:
                 if e.get("kind") == "permission" and not e.get("answer"):
                     e["answer"] = "止めた"
             self.threads[doc["id"]] = Thread(self, doc)
+
+    def trim(self, newcomer):
+        """起動したまま待たせているやりとりが多いとき、動いていないものを、前に使った順に閉じる"""
+        idle = sorted((t for t in self.threads.values() if t is not newcomer and t.keeper is not None and not t.busy), key=lambda t: t.used)
+        alive = sum(1 for t in self.threads.values() if t is not newcomer and t.keeper is not None)
+        for t in idle[:max(0, alive - (self.keep_max - 1))]:
+            t.close()
 
     def mirror(self, doc):
         """メールサーバーの専用フォルダへ写す（失敗しても、やりとりはこのマシンに残っている）"""
@@ -439,7 +524,8 @@ def main():
     K.load_env_file(sys.argv[sys.argv.index("--env-file") + 1] if "--env-file" in sys.argv else None)
     relay = Relay()
     host, port = cfg("HOST", "127.0.0.1"), int(cfg("PORT", "18323"))
-    print(f"kaimail の中継: http://{host}:{port}/  フォルダ {relay.cwd}  使える人 {sorted(relay.users)}  記録 {'メールサーバーにも写す' if relay.has_imap else 'このマシンだけ'}", flush=True)
+    print(f"kaimail の中継: http://{host}:{port}/  フォルダ {relay.cwd}  使える人 {sorted(relay.users)}  記録 {'メールサーバーにも写す' if relay.has_imap else 'このマシンだけ'}"
+          f"  起動したまま待つ {relay.keep:g} 秒（{relay.keep_max} 件まで）", flush=True)
     web.run_app(relay.app(), host=host, port=port, print=None)
 
 
