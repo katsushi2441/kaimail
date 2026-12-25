@@ -34,7 +34,15 @@ def dh(v):
 
 
 def addrs(*vals):
-    return [a.lower() for _, a in email.utils.getaddresses([dh(v) for v in vals if v]) if "@" in a]
+    """見出しからアドレスだけを取り出す。名前を戻す前に読む（戻した名前に [ ] や ( ) , があると、getaddresses が全員を捨てる）"""
+    out = []
+    for v in vals:
+        if not v:
+            continue
+        v = str(v)
+        got = [a for _, a in email.utils.getaddresses([v]) if "@" in a]
+        out += got or re.findall(r"[^\s<>,;:\"'()\[\]]+@[^\s<>,;:\"'()\[\]]+", dh(v))
+    return [a.lower() for a in out]
 
 
 def ids(v):
