@@ -277,7 +277,7 @@ QUOTE_DROP = re.compile(r"管理画面|admin\.php|/admin/|/wp-admin|_task=|kcrma
 
 
 def compose_reply(uid, body, folder=None, to=None, cc=(), subject=None, send_as=None, files=(), quote=None):
-    """返信を組み立てる。to を指定しなければ元の差出人あてで、元の Cc も引き継ぐ（自分は除く）。
+    """返信を組み立てる。to を指定しなければ元の差出人（Reply-To があればそちら）あてで、元の Cc も引き継ぐ（自分は除く）。
     quote は元の本文を引用するか。指定しなければ、元の差出人に返すときだけ引用する（宛先を変えたときは引用しない）"""
     orig = fetch(uid, folder)
     acc = account(send_as)
@@ -293,7 +293,9 @@ def compose_reply(uid, body, folder=None, to=None, cc=(), subject=None, send_as=
         if ob is not None:
             lines = [l for l in ob.get_content().rstrip().splitlines() if not QUOTE_DROP.search(l)]
             text += f"\n\n{orig['date']}, {orig['from']} wrote:\n" + "\n".join("> " + l for l in lines) + "\n"
-    msg = _base(acc, subject or (osubj if osubj.lower().startswith("re:") else "Re: " + osubj), [to] if to else [str(orig["from"])], cc_all, text, files)
+    # 元のメールに Reply-To があれば、そちらへ返す（問い合わせフォームの通知などは From がフォームの仕組みで、Reply-To が問い合わせの主）
+    reply_to = str(orig.get("reply-to") or "").strip()
+    msg = _base(acc, subject or (osubj if osubj.lower().startswith("re:") else "Re: " + osubj), [to] if to else [reply_to or str(orig["from"])], cc_all, text, files)
     # Message-ID が折り返して届く（「Message-ID:  <…>」で改行と空白が前に付く）ことがある。そのまま入れると
     # In-Reply-To が =?utf-8?q?…?= に変換され、相手のメールソフトでやりとりがつながらない（2026-12-14 ルボウ様あて）
     mids = re.findall(r"<[^<>\s]+>", str(orig["message-id"] or ""))

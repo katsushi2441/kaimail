@@ -88,7 +88,7 @@ MAIL_TOOLS = [
      "description": "届いたメール1通への返信を作る・送る。" + SEND_NOTE,
      "inputSchema": {"type": "object", "required": ["uid", "body"], "properties": {
          "uid": {"type": "string", "description": "返信する元のメールの uid"}, "folder": FOLDER,
-         "to": {"type": "string", "description": "宛先を変えるとき（省略で元の差出人。元の Cc も引き継ぐ）"},
+         "to": {"type": "string", "description": "宛先を変えるとき（省略で元の差出人。Reply-To があればそちら。元の Cc も引き継ぐ）"},
          "subject": {"type": "string", "description": "件名を変えるとき（省略で Re: 元の件名）"},
          "quote": {"type": "boolean", "description": "元の本文を引用するか（省略で、元の差出人に返すときだけ引用）"}, **DRAFT}}},
     {"name": "kaimail_new",
