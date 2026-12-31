@@ -186,9 +186,59 @@
     }
     post({_op: 'info'}).then(show);
   }
+  // 背景とほとんど同じ色で読めない文字を、読める色にする（暗い画面のスマホで書いたメールは、文字色が白のまま届くことがある）。
+  // 変えるのはこの画面の表示だけ。濃い背景に白い文字のように読める組み合わせと、背景に画像があるところは変えない
+  function initKaimailReadableText() {
+    if (!window.rcmail || rcmail.task !== 'mail') return;
+    var root = document.getElementById('messagebody');
+    if (!root || !window.getComputedStyle) return;
+    var rgba = function (v) {
+      var m = /^rgba?\(([^)]+)\)$/.exec(v || '');
+      if (!m) return null;
+      var a = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+      return a.length < 3 || a.some(isNaN) ? null : [a[0], a[1], a[2], a.length > 3 ? a[3] : 1];
+    };
+    var over = function (top, under) {
+      return [0, 1, 2].map(function (i) { return top[i] * top[3] + under[i] * (1 - top[3]); }).concat(1);
+    };
+    var lum = function (c) {
+      var f = [0, 1, 2].map(function (i) { var x = c[i] / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+      return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2];
+    };
+    // 文字の後ろに実際に見えている背景の色。画像や読めない書き方の色があれば null（判定しない）
+    var backdrop = function (el) {
+      var layers = [], c;
+      for (; el; el = el.parentElement) {
+        var st = getComputedStyle(el);
+        if (st.backgroundImage && st.backgroundImage !== 'none') return null;
+        c = rgba(st.backgroundColor);
+        if (!c) return null;
+        if (c[3] > 0) layers.push(c);
+        if (c[3] >= 1) break;
+      }
+      var base = [255, 255, 255, 1];
+      while (layers.length) base = over(layers.pop(), base);
+      return base;
+    };
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), seen = [], fix = [], keep = [], n;
+    while ((n = walker.nextNode())) {
+      var el = n.parentElement;
+      if (!el || !/\S/.test(n.nodeValue) || seen.indexOf(el) >= 0 || /^(STYLE|SCRIPT)$/.test(el.tagName)) continue;
+      seen.push(el);
+      var now = getComputedStyle(el).color, fg = rgba(now), bg = fg && backdrop(el);
+      if (!bg) { keep.push([el, now]); continue; }
+      var a = lum(over(fg, bg)), b = lum(bg);
+      if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 1.5) fix.push([el, b > 0.18 ? '#000' : '#fff']);
+      else keep.push([el, now]);
+    }
+    // 判定が終わってからまとめて変える（途中で変えると、色を受け継ぐ中の文字の判定がずれる）
+    fix.forEach(function (x) { x[0].style.setProperty('color', x[1], 'important'); });
+    // 変えた文字の中にあって、もとの色で読めていた文字（濃い背景の上の白など）は、もとの色に戻す
+    keep.forEach(function (x) { if (getComputedStyle(x[0]).color !== x[1]) x[0].style.setProperty('color', x[1], 'important'); });
+  }
   if (window.rcmail) {
     rcmail.add_onload(initKaimail); rcmail.add_onload(initKaimailRecipientViews);
     rcmail.add_onload(initKaimailMessageUrl); rcmail.add_onload(initKaimailAttachments);
-    rcmail.add_onload(initKaimailThreadButtons);
+    rcmail.add_onload(initKaimailThreadButtons); rcmail.add_onload(initKaimailReadableText);
   }
 })();
